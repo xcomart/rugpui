@@ -9,6 +9,29 @@ revision past it.
 
 ## [Unreleased]
 
+## [0.1.19] - 2026-11-30
+
+### Added
+
+- `rugpui::scaled_image` draws an image at the size it is shown. gpui samples
+  an image with a linear filter and no mipmaps, so one drawn at a fraction of
+  its size comes out stepped. `scaled_image(path, size, window, cx)` makes it
+  once, on the CPU, at the device pixels a square of `size` covers on that
+  window — a raster image resampled with a Lanczos filter over premultiplied
+  alpha, an SVG rasterized at that size — and answers an `ImageSource` for
+  `img` to draw one to one, or `None` for one that cannot be read or decoded.
+  Each size is kept, so a window moved to a display of another scale makes one
+  more. `ImagePath` names an asset of the application's `AssetSource` or a
+  file on disk, which is read again once it changes, and `image_loads` says up
+  front whether an image loads, for a caller with a fallback.
+- `SelectOption::image` draws a full-color image before the label, after the
+  swatch and before the leading icon, on the option's row and on the trigger
+  while it is selected: a product's logo, say, where the icons are `svg`s that
+  gpui tints one color. It is sized as the icons are and drawn through
+  `scaled_image`. `SelectOption` gains a public `image` field, so a consumer
+  that builds one with a struct literal has to set it; one that uses
+  `SelectOption::new` or `From` needs no changes.
+
 ## [0.1.18] - 2026-11-20
 
 ### Added
@@ -527,7 +550,8 @@ revision past it.
 - `rugpui-shell`: a NaN pane split ratio is refused.
 - rustls was updated to 0.23.46 for RUSTSEC-2026-0285, -0346, -0348 and -0349.
 
-[Unreleased]: https://github.com/xcomart/rugpui/compare/v0.1.18...dev
+[Unreleased]: https://github.com/xcomart/rugpui/compare/v0.1.19...dev
+[0.1.19]: https://github.com/xcomart/rugpui/compare/v0.1.18...v0.1.19
 [0.1.18]: https://github.com/xcomart/rugpui/compare/v0.1.17...v0.1.18
 [0.1.17]: https://github.com/xcomart/rugpui/compare/v0.1.16...v0.1.17
 [0.1.16]: https://github.com/xcomart/rugpui/compare/v0.1.15...v0.1.16
