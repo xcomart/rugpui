@@ -182,8 +182,7 @@ impl Render for AboutDialog {
                     .child(label(cx, "about.tagline")),
             )
             .child(repository)
-            .child(footnotes)
-            .child(close);
+            .child(footnotes);
 
         let title = label(cx, "about.title");
         let on_dismiss = {
@@ -202,12 +201,15 @@ impl Render for AboutDialog {
             .size_full()
             .track_focus(&self.focus_handle)
             .on_key_down(cx.listener(Self::on_key_down))
-            .child(modal(
-                "about-modal",
-                title,
-                scaled(DIALOG_WIDTH, cx),
-                body,
-                on_dismiss,
-            ))
+            .child(
+                modal(
+                    "about-modal",
+                    title,
+                    scaled(DIALOG_WIDTH, cx),
+                    body,
+                    on_dismiss,
+                )
+                .footer(close),
+            )
     }
 }

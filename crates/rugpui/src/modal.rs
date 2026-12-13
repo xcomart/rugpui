@@ -22,6 +22,9 @@
 //!   backdrop click off, and [`Modal::dismiss_guard`] is asked before either
 //!   gesture dismisses — which is how a dialog holding unsaved input ignores
 //!   a stray click and asks before throwing the input away on `Escape`.
+//! * **Buttons that stay put.** [`Modal::footer`] takes the dialog's button
+//!   row and keeps it at the bottom of the panel, under the body: when the
+//!   window is too short for the dialog only the body scrolls.
 
 use std::rc::Rc;
 
@@ -32,6 +35,8 @@ use gpui::{
 
 use crate::overlay;
 use crate::scale::{TextSize, scaled};
+use crate::scroll::SmoothScrollExt;
+use crate::scrollbar::ScrollbarExt;
 use crate::theme::theme;
 
 actions!(
@@ -119,11 +124,18 @@ const TITLE_HEIGHT: f32 = 44.;
 /// is up the window behind it hears no press, wheel or hover: a click that
 /// dismisses the dialog does not also land on whatever it was drawn over.
 ///
-/// The panel is as tall as its content but never taller than the window, so a
-/// `body` that can grow past that should put its own scroll area inside.
+/// The panel is as tall as its content but never taller than the window. When
+/// the window is too short for it, the body scrolls between the title and the
+/// [`Modal::footer`], with the same overlay bar as every other surface — so no
+/// dialog runs out of its window and its buttons stay where they are. A body
+/// with a part that may give up height first — a list with its own scroll
+/// area, say — gives its root and that part `min_h_0()`: the body is laid out
+/// in the height there is, and scrolls as a whole only once nothing in it can
+/// shrink further.
 ///
 /// ```ignore
 /// modal("connect", "New connection", px(420.), body, cx.listener(..))
+///     .footer(buttons)
 ///     .initial_focus(&self.connect_focus)
 ///     .on_confirm(cx.listener(|this, _, window, cx| this.connect(window, cx)))
 ///     .escape_dismisses(true)
@@ -147,6 +159,7 @@ pub fn modal<E: IntoElement>(
         on_confirm: None,
         initial_focus: None,
         autofocus: false,
+        footer: None,
     }
 }
 
@@ -164,6 +177,7 @@ pub struct Modal {
     on_confirm: Option<ConfirmHandler>,
     initial_focus: Option<FocusHandle>,
     autofocus: bool,
+    footer: Option<AnyElement>,
 }
 
 impl Modal {
@@ -232,6 +246,17 @@ impl Modal {
     /// control; the focus is given back the same way.
     pub fn autofocus(mut self, autofocus: bool) -> Self {
         self.autofocus = autofocus;
+        self
+    }
+
+    /// Puts `footer` — the dialog's buttons, and whatever belongs with them —
+    /// at the bottom of the panel, outside the body's scroll area.
+    ///
+    /// However short the window, the footer keeps its height and its place:
+    /// the body gives up its height and scrolls instead. Without a footer the
+    /// whole body scrolls, buttons and all.
+    pub fn footer(mut self, footer: impl IntoElement) -> Self {
+        self.footer = Some(footer.into_any_element());
         self
     }
 }
@@ -336,6 +361,14 @@ impl RenderOnce for Modal {
         let focus = window.use_keyed_state((self.id.clone(), "focus"), cx, |window, cx| {
             ModalFocus::new(window, cx)
         });
+        // Kept with the dialog, so where the body is scrolled to survives the
+        // frames it is drawn in and goes with it.
+        let scroll = window
+            .use_keyed_state((self.id.clone(), "body-scroll"), cx, |_, _| {
+                gpui::ScrollHandle::new()
+            })
+            .read(cx)
+            .clone();
         let panel = focus.update(cx, |state, cx| {
             if !state.opened {
                 state.opened = true;
@@ -388,7 +421,7 @@ impl RenderOnce for Modal {
             })
             .child(
                 div()
-                    .id(ElementId::from((self.id, "panel")))
+                    .id(ElementId::from((self.id.clone(), "panel")))
                     .key_context(KEY_CONTEXT)
                     .track_focus(&panel)
                     .occlude()
@@ -454,17 +487,52 @@ impl RenderOnce for Modal {
                         // `min_h_0` is what lets the body shrink once the panel
                         // hits `max_height`: a flex item's default minimum size
                         // is its content, which would push the panel past the
-                        // cap instead of handing the overflow to a scroll area
-                        // inside the body.
+                        // cap. What no longer fits scrolls, inside this box,
+                        // which the bar is drawn over.
                         div()
+                            .relative()
                             .flex()
                             .flex_col()
                             .w_full()
                             .min_h_0()
-                            .gap(px(12.))
-                            .p(px(16.))
-                            .child(self.body),
-                    ),
+                            .child(
+                                // A flex column of its own, so a body whose
+                                // root may shrink is shrunk to the height there
+                                // is before anything scrolls.
+                                div()
+                                    .id(ElementId::from((self.id.clone(), "body")))
+                                    .track_scroll(&scroll)
+                                    .flex()
+                                    .flex_col()
+                                    .w_full()
+                                    .min_h_0()
+                                    .gap(px(12.))
+                                    .p(px(16.))
+                                    .overflow_y_scroll()
+                                    .smooth_scroll(&scroll)
+                                    .restrict_scroll_to_axis()
+                                    .debug_selector(|| "modal-body".to_string())
+                                    .child(self.body),
+                            )
+                            .with_scrollbar(
+                                ElementId::from((self.id.clone(), "body-scrollbar")),
+                                &scroll,
+                            ),
+                    )
+                    .when_some(self.footer, |panel, footer| {
+                        // Never shrunk: it is the body that gives up height.
+                        panel.child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .flex_none()
+                                .w_full()
+                                .px(px(16.))
+                                .pb(px(16.))
+                                .debug_selector(|| "modal-footer".to_string())
+                                .child(footer),
+                        )
+                    }),
             )
     }
 }
@@ -1468,6 +1536,132 @@ mod tests {
                 assert!(control.top() > body.top());
             })
             .unwrap();
+    }
+
+    /// A body of fixed blocks, `rows` of them 100 px high, the last one
+    /// marked, with no scroll area of its own.
+    struct Plain {
+        rows: usize,
+    }
+
+    impl Render for Plain {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let body = div()
+                .flex()
+                .flex_col()
+                .gap(px(8.))
+                .children((0..self.rows).map(|row| {
+                    div()
+                        .flex_none()
+                        .h(px(100.))
+                        .when(row + 1 == self.rows, |last| {
+                            last.debug_selector(|| "plain-last".to_string())
+                        })
+                }));
+            div()
+                .relative()
+                .size_full()
+                .child(modal("plain", "Plain", px(420.), body, |_, _| {}))
+        }
+    }
+
+    /// A dialog whose body does not fit a short window stays inside it, and
+    /// its body scrolls: the wheel brings the last of it into view.
+    #[gpui::test]
+    fn a_body_that_does_not_fit_scrolls(cx: &mut TestAppContext) {
+        cx.update(crate::init);
+        let window = cx.add_window(|_, _| Plain { rows: 10 });
+        let mut cx = VisualTestContext::from_window(window.into(), cx);
+        cx.simulate_resize(gpui::size(px(800.), px(400.)));
+        cx.run_until_parked();
+
+        let body = cx.debug_bounds("modal-body").expect("the body is drawn");
+        assert!(
+            body.bottom() <= px(400. - VIEWPORT_MARGIN / 2.),
+            "the body ends at {} px, past the window's margin",
+            f32::from(body.bottom())
+        );
+        let last = cx.debug_bounds("plain-last").expect("the last row");
+        assert!(
+            last.top() > body.bottom(),
+            "the last row starts out of view"
+        );
+
+        for _ in 0..40 {
+            cx.simulate_event(gpui::ScrollWheelEvent {
+                position: body.center(),
+                delta: gpui::ScrollDelta::Pixels(gpui::point(px(0.), px(-100.))),
+                ..Default::default()
+            });
+            cx.run_until_parked();
+        }
+        let body = cx.debug_bounds("modal-body").expect("the body is drawn");
+        let last = cx.debug_bounds("plain-last").expect("the last row");
+        assert!(
+            last.bottom() <= body.bottom() && last.top() >= body.top(),
+            "scrolled to the end, the last row {last:?} is inside the body {body:?}"
+        );
+
+        // A window tall enough again gives the body its whole height back.
+        cx.simulate_resize(gpui::size(px(800.), px(1400.)));
+        cx.run_until_parked();
+        let body = cx.debug_bounds("modal-body").expect("the body is drawn");
+        let last = cx.debug_bounds("plain-last").expect("the last row");
+        assert!(
+            last.bottom() <= body.bottom(),
+            "with room for it, the whole body {body:?} shows, the last row {last:?} too"
+        );
+    }
+
+    /// A footer stays at the bottom of the panel in a window too short for
+    /// the dialog, and the body scrolls above it.
+    #[gpui::test]
+    fn a_footer_stays_below_a_scrolling_body(cx: &mut TestAppContext) {
+        struct Footed;
+        impl Render for Footed {
+            fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+                let body = div()
+                    .flex()
+                    .flex_col()
+                    .children((0..10).map(|_| div().flex_none().h(px(100.))));
+                div().relative().size_full().child(
+                    modal("footed", "Footed", px(420.), body, |_, _| {})
+                        .footer(div().h(px(32.)).debug_selector(|| "buttons".to_string())),
+                )
+            }
+        }
+        cx.update(crate::init);
+        let window = cx.add_window(|_, _| Footed);
+        let mut cx = VisualTestContext::from_window(window.into(), cx);
+        for height in [1400., 500., 300.] {
+            cx.simulate_resize(gpui::size(px(800.), px(height)));
+            cx.run_until_parked();
+            let body = cx.debug_bounds("modal-body").expect("the body is drawn");
+            let buttons = cx.debug_bounds("buttons").expect("the buttons are drawn");
+            assert!(
+                buttons.top() >= body.bottom(),
+                "at {height} px the buttons {buttons:?} sit under the body {body:?}"
+            );
+            assert!(
+                buttons.bottom() <= px(height - VIEWPORT_MARGIN / 2.) + px(16.),
+                "at {height} px the buttons {buttons:?} are inside the window"
+            );
+            assert_eq!(buttons.size.height, px(32.), "the footer never shrinks");
+        }
+    }
+
+    /// A body that fits takes its own height and nothing more: the panel does
+    /// not grow to the window.
+    #[gpui::test]
+    fn a_body_that_fits_takes_only_its_height(cx: &mut TestAppContext) {
+        cx.update(crate::init);
+        let window = cx.add_window(|_, _| Plain { rows: 2 });
+        let mut cx = VisualTestContext::from_window(window.into(), cx);
+        cx.simulate_resize(gpui::size(px(800.), px(900.)));
+        cx.run_until_parked();
+        let body = cx.debug_bounds("modal-body").expect("the body is drawn");
+        // Two rows, the gap between them and the padding above and below.
+        assert_eq!(body.size.height, px(100. * 2. + 8. + 16. * 2.));
     }
 
     /// A title too long for the panel wraps inside the band, which grows to

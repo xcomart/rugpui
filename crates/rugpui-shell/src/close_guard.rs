@@ -351,7 +351,6 @@ impl RenderOnce for UnsavedWorkDialog {
             .flex_row()
             .justify_end()
             .gap(px(8.))
-            .pt(px(4.))
             .when(self.save_all, |row| {
                 row.child(
                     Button::new("unsaved-work-save", label(cx, "close_guard.save_all"))
@@ -377,8 +376,7 @@ impl RenderOnce for UnsavedWorkDialog {
                     .text_size(TextSize::Body.size(cx))
                     .child(label(cx, "close_guard.message")),
             )
-            .child(list)
-            .child(buttons);
+            .child(list);
 
         let dialog = modal(
             "unsaved-work",
@@ -387,6 +385,7 @@ impl RenderOnce for UnsavedWorkDialog {
             body,
             dismiss,
         )
+        .footer(buttons)
         .escape_dismisses(!self.busy)
         .backdrop_dismisses(!self.busy);
         match &self.cancel_focus {

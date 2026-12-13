@@ -9,6 +9,22 @@ revision past it.
 
 ## [Unreleased]
 
+### Added
+
+- `Modal::footer` keeps a dialog's buttons at the bottom of the panel, outside
+  the body's scroll area: in a window too short for the dialog the footer keeps
+  its height and place, and only the body scrolls. `rugpui-shell`'s about,
+  update and unsaved-work dialogs pass their buttons through it.
+
+### Changed
+
+- A modal's body scrolls, with the overlay bar, once the panel reaches the
+  window's height. Before, the panel stopped at the window's height and a body
+  with no scroll area of its own ran out past the bottom of it. A body whose
+  root and some part of it are `min_h_0()` still has that part shrink first.
+  Consumers: pass the button row to `Modal::footer` rather than as the body's
+  last child, or it scrolls away with the rest of the body.
+
 ## [0.1.19] - 2026-11-30
 
 ### Added

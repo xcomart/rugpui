@@ -479,16 +479,14 @@ fn modal_dialog(_window: &mut Window, cx: &mut App) -> AnyView {
             .child(form_row(
                 "",
                 Checkbox::new("save", "Remember me").checked(true),
-            ))
-            .child(
-                div()
-                    .flex()
-                    .flex_row()
-                    .justify_end()
-                    .gap(px(8.))
-                    .child(Button::new("cancel", "Cancel").variant(ButtonVariant::Secondary))
-                    .child(Button::new("connect", "Connect")),
-            );
+            ));
+        let buttons = div()
+            .flex()
+            .flex_row()
+            .justify_end()
+            .gap(px(8.))
+            .child(Button::new("cancel", "Cancel").variant(ButtonVariant::Secondary))
+            .child(Button::new("connect", "Connect"));
         modal(
             "connect",
             "New connection",
@@ -496,6 +494,7 @@ fn modal_dialog(_window: &mut Window, cx: &mut App) -> AnyView {
             body,
             |_window, _cx| {},
         )
+        .footer(buttons)
         .into_any_element()
     })
 }

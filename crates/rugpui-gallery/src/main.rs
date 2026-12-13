@@ -978,32 +978,31 @@ impl Gallery {
                     div().child(Checkbox::new("dialog-check", "Stacked").checked(true)),
                 )
                 .stacked(true),
+            );
+        let buttons = div()
+            .flex()
+            .flex_row()
+            .justify_end()
+            .gap(px(8.))
+            .child(
+                Button::new("dialog-cancel", "Cancel")
+                    .variant(ButtonVariant::Secondary)
+                    .on_click({
+                        let close = close.clone();
+                        move |_, window, cx| close(window, cx)
+                    }),
             )
             .child(
-                div()
-                    .flex()
-                    .flex_row()
-                    .justify_end()
-                    .gap(px(8.))
-                    .child(
-                        Button::new("dialog-cancel", "Cancel")
-                            .variant(ButtonVariant::Secondary)
-                            .on_click({
-                                let close = close.clone();
-                                move |_, window, cx| close(window, cx)
-                            }),
-                    )
-                    .child(
-                        Button::new("dialog-ok", "Save")
-                            .focus_handle(&self.dialog_ok)
-                            .on_click({
-                                let confirm = confirm.clone();
-                                move |_, window, cx| confirm(window, cx)
-                            }),
-                    ),
+                Button::new("dialog-ok", "Save")
+                    .focus_handle(&self.dialog_ok)
+                    .on_click({
+                        let confirm = confirm.clone();
+                        move |_, window, cx| confirm(window, cx)
+                    }),
             );
         let typed = !self.dialog_name.read(cx).content().is_empty();
         modal("gallery-dialog", "Connection", px(440.), body, close)
+            .footer(buttons)
             .initial_focus(&self.dialog_ok)
             .on_confirm(confirm)
             .escape_dismisses(true)
