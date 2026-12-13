@@ -545,7 +545,6 @@ impl UpdateDialog {
             div()
                 .flex()
                 .flex_col()
-                .min_h_0()
                 .gap(px(6.))
                 .pt(px(4.))
                 .child(
@@ -595,7 +594,7 @@ impl UpdateDialog {
         let notes = self.notes_section(cx);
         let theme = theme(cx);
         let app = identity(cx);
-        let column = div().flex().flex_col().min_h_0().gap(px(6.));
+        let column = div().flex().flex_col().gap(px(6.));
         let line = |words: SharedString| {
             div()
                 .text_size(TextSize::Body.size(cx))
@@ -900,14 +899,7 @@ impl Render for UpdateDialog {
             DIALOG_WIDTH
         };
         let title = self.title(cx);
-        // `min_h_0`, so the release notes give up height to a short window
-        // before the rest of the message scrolls.
-        let body = div()
-            .flex()
-            .flex_col()
-            .gap(px(14.))
-            .min_h_0()
-            .child(self.message(cx));
+        let body = div().flex().flex_col().gap(px(14.)).child(self.message(cx));
 
         let on_dismiss = {
             let this = cx.entity();

@@ -212,6 +212,34 @@ fn comment_start(value: &str) -> Option<usize> {
     None
 }
 
+/// The first `{name}` in `value` that is not written `%{name}`, if any.
+///
+/// `rust-i18n` fills `%{name}` and leaves a bare `{name}` alone, so a bare one
+/// shows on screen as written — "Review changes ({count})". A `${name}` is
+/// left alone too: it is text the application substitutes itself.
+fn bare_placeholder(value: &str) -> Option<&str> {
+    let bytes = value.as_bytes();
+    for (at, _) in value.match_indices('{') {
+        if at > 0 && matches!(bytes[at - 1], b'%' | b'$') {
+            continue;
+        }
+        let rest = &value[at + 1..];
+        let Some(end) = rest.find('}') else {
+            continue;
+        };
+        let name = &rest[..end];
+        let named = name
+            .chars()
+            .next()
+            .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
+            && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
+        if named {
+            return Some(&value[at..at + end + 2]);
+        }
+    }
+    None
+}
+
 /// Checks a directory of locale files against the mistakes that never show up
 /// as mistakes in a running application.
 ///
@@ -238,6 +266,8 @@ fn comment_start(value: &str) -> Option<usize> {
 /// * **No unquoted value has a `#` after a space.** YAML reads the rest of the
 ///   line as a comment, so the value loads cut short and looks like a sentence
 ///   that simply ends there.
+/// * **No value has a `{name}` that is not `%{name}`.** It is not filled in,
+///   so it shows on screen as written.
 ///
 /// `_version`, which localization tooling writes as a bare number on purpose,
 /// is exempt from the last two.
@@ -273,6 +303,9 @@ pub fn check_locale_dir(dir: &Path, tags: &[&str]) {
                 value.parse::<f64>().is_err(),
                 "{tag}: {key} is the bare number {value:?} and loads as one; quote it"
             );
+            if let Some(hole) = bare_placeholder(value) {
+                panic!("{tag}: {key} has {hole:?}, which is shown as written; write it %{hole}");
+            }
             if let Some(at) = comment_start(value) {
                 panic!(
                     "{tag}: {key} is unquoted, so YAML reads {:?} as a comment and loads only {:?}; quote it",
@@ -497,6 +530,31 @@ common:
         assert!(
             std::panic::catch_unwind(|| check_locale_dir(dir.path(), &["en", "ko"])).is_err(),
             "a value that is all comment has to be caught"
+        );
+    }
+
+    #[test]
+    fn a_placeholder_without_its_percent_sign_is_caught() {
+        assert_eq!(bare_placeholder("Review changes (%{count})"), None);
+        assert_eq!(bare_placeholder("${catalog} and ${schema}"), None);
+        assert_eq!(bare_placeholder("A set {1, 2} and {} stay text"), None);
+        assert_eq!(
+            bare_placeholder("Review changes ({count})"),
+            Some("{count}")
+        );
+        assert_eq!(bare_placeholder("%{a} then {b_2}"), Some("{b_2}"));
+
+        let dir = tempfile::tempdir().expect("a temp directory");
+        let write = |tag: &str, body: &str| {
+            std::fs::write(dir.path().join(format!("{tag}.yml")), body).expect("a locale file");
+        };
+        write("en", "security:\n  review: \"Review changes (%{count})\"\n");
+        write("ko", "security:\n  review: \"변경 사항 검토 (%{count})\"\n");
+        check_locale_dir(dir.path(), &["en", "ko"]);
+        write("ko", "security:\n  review: \"변경 사항 검토 ({count})\"\n");
+        assert!(
+            std::panic::catch_unwind(|| check_locale_dir(dir.path(), &["en", "ko"])).is_err(),
+            "a bare placeholder has to be caught"
         );
     }
 

@@ -129,10 +129,16 @@ div()
 
 The panel is never taller than the window. When the content does not fit, the
 body scrolls between the title and the footer, so the buttons stay in view
-however small the window gets. A body with a part that should give up height
-before the whole body scrolls — a list with its own scroll area beside a form,
-say — gives its root and that part `min_h_0()`, and a `min_h` for the least it
-gives up.
+however small the window gets.
+
+The body keeps its own height and is scrolled whole. Its root may be
+`min_h_0()`, so that a part with a scroll area of its own gives up height
+before anything else, only when that part is all the root holds or the rest is
+a line or two. gpui measures a scroll area by its direct children, so a root
+squeezed below its content cuts off what no longer fits instead of letting the
+body scroll to it. The same rule holds inside any scroll area: its direct
+children keep their own height (`flex_none()` where a flex parent would
+shrink them).
 
 With `form_row` in the body:
 
@@ -206,11 +212,9 @@ window's viewport height less 64 px of margin — top and bottom combined — wi
 floor of 160 px so that a window shorter than the margin does not cap the panel
 at zero and hide it entirely.
 
-The body carries `min_h_0`, which is what lets it shrink once the panel hits that
-cap: a flex item's default minimum size is its content, which would otherwise
-push the panel past the cap instead of handing the overflow to a scroll area
-inside. A `body` that can grow past the cap should therefore put its own scroll
-area inside it — the modal will not add one.
+The body is a scroll area of its own, with the overlay bar, between the title
+and the footer: it is what gives up height once the panel hits that cap. A
+`body` needs no scroll area of its own to fit a short window.
 
 ## Theme slots
 

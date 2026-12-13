@@ -127,11 +127,15 @@ const TITLE_HEIGHT: f32 = 44.;
 /// The panel is as tall as its content but never taller than the window. When
 /// the window is too short for it, the body scrolls between the title and the
 /// [`Modal::footer`], with the same overlay bar as every other surface — so no
-/// dialog runs out of its window and its buttons stay where they are. A body
-/// with a part that may give up height first — a list with its own scroll
-/// area, say — gives its root and that part `min_h_0()`: the body is laid out
-/// in the height there is, and scrolls as a whole only once nothing in it can
-/// shrink further.
+/// dialog runs out of its window and its buttons stay where they are.
+///
+/// The body keeps its own height and is scrolled whole, which is what a body
+/// should almost always do. Its root may be `min_h_0()` — so that a part with
+/// a scroll area of its own gives up height first — only when that part is all
+/// the root holds, or the rest is a line or two: gpui scrolls by the size of
+/// the root, so whatever no longer fits in a root squeezed below its content
+/// is cut off rather than scrolled to. The same holds for any scroll area: its
+/// direct children must keep their own height.
 ///
 /// ```ignore
 /// modal("connect", "New connection", px(420.), body, cx.listener(..))
