@@ -11,6 +11,12 @@ revision past it.
 
 ### Added
 
+- Four Catppuccin palettes, Frappé, Macchiato, Mocha and Latte, as built-in
+  chrome themes (`Theme::catppuccin_*`) and editor themes
+  (`EditorTheme::catppuccin_*`) under the ids `catppuccin-frappe`,
+  `catppuccin-macchiato`, `catppuccin-mocha` and `catppuccin-latte`. Both
+  registries list them after Dracula. Consumers: a custom theme file with one
+  of these names is now skipped, as with any built-in id.
 - `Modal::footer` keeps a dialog's buttons at the bottom of the panel, outside
   the body's scroll area: in a window too short for the dialog the footer keeps
   its height and place, and only the body scrolls. `rugpui-shell`'s about,

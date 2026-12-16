@@ -148,7 +148,7 @@ struct Palettes {
     editor: EditorTheme,
 }
 
-/// The six built-in palette pairs, by the id `--theme` takes.
+/// The built-in palette pairs, by the id `--theme` takes.
 fn palettes(name: &str) -> Option<Palettes> {
     let pair = match name {
         "dark" => (Theme::dark(), EditorTheme::one_dark()),
@@ -157,6 +157,13 @@ fn palettes(name: &str) -> Option<Palettes> {
         "solarized-light" => (Theme::solarized_light(), EditorTheme::solarized_light()),
         "gruvbox-dark" => (Theme::gruvbox_dark(), EditorTheme::gruvbox_dark()),
         "dracula" => (Theme::dracula(), EditorTheme::dracula()),
+        "catppuccin-frappe" => (Theme::catppuccin_frappe(), EditorTheme::catppuccin_frappe()),
+        "catppuccin-macchiato" => (
+            Theme::catppuccin_macchiato(),
+            EditorTheme::catppuccin_macchiato(),
+        ),
+        "catppuccin-mocha" => (Theme::catppuccin_mocha(), EditorTheme::catppuccin_mocha()),
+        "catppuccin-latte" => (Theme::catppuccin_latte(), EditorTheme::catppuccin_latte()),
         _ => return None,
     };
     Some(Palettes {
@@ -166,7 +173,8 @@ fn palettes(name: &str) -> Option<Palettes> {
 }
 
 /// Every id [`palettes`] answers to, for the usage line.
-const THEME_IDS: &str = "dark, light, solarized-dark, solarized-light, gruvbox-dark, dracula";
+const THEME_IDS: &str = "dark, light, solarized-dark, solarized-light, gruvbox-dark, dracula, \
+     catppuccin-frappe, catppuccin-macchiato, catppuccin-mocha, catppuccin-latte";
 
 /// What the whole command line comes to.
 struct Args {

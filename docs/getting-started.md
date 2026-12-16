@@ -303,7 +303,9 @@ cargo run -p rugpui-gallery -- --theme dark
 ```
 
 `--theme` takes any of `dark`, `light`, `solarized-dark`, `solarized-light`,
-`gruvbox-dark` and `dracula`, and picks the matching editor palette with it. The
+`gruvbox-dark`, `dracula`, `catppuccin-frappe`, `catppuccin-macchiato`,
+`catppuccin-mocha` and `catppuccin-latte`, and picks the matching editor palette
+with it. The
 window shows every widget in an interesting state — a ticked checkbox, an
 unfolded section, a tree with two levels expanded, a grid with a range selected, an
 editor with a gutter mark on line 9 — so it doubles as a visual index. Its

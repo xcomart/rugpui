@@ -369,6 +369,153 @@ impl EditorTheme {
             warning: hex("#ffb86c"),
         }
     }
+
+    /// Catppuccin Frappé, the lightest of the three dark flavors.
+    ///
+    /// The token classes are the "language defaults" of Catppuccin's
+    /// [style guide], color for color: `mauve` keywords, `green` strings,
+    /// `peach` numbers, `overlay2` comments, `blue` functions and keys,
+    /// `yellow` types and warnings, `sky` operators, `maroon` — the guide's
+    /// parameters — for variables, and `red` errors. The canvas is the guide's
+    /// too: `base` for the page, `text` for the body, a `rosewater` caret,
+    /// `overlay1` line numbers and a `lavender` active one.
+    ///
+    /// The guide gives its two translucent bands as opacities, and they are
+    /// composited onto `base` here, because an editor theme file holds opaque
+    /// colors: the selection is `overlay2` at a quarter, the middle of the
+    /// guide's 20–30%, and the current line is `text` at a tenth. The matched
+    /// bracket is `teal`, which the guide spends on search hits and nothing
+    /// else this palette uses.
+    ///
+    /// One departure, so that the comment stays the quietest thing on the
+    /// page: the guide puts braces and delimiters in `overlay2`, the comment's
+    /// own color, and punctuation here is `subtext0`, the next step up the
+    /// same ramp.
+    ///
+    /// [style guide]: https://github.com/catppuccin/catppuccin/blob/main/docs/style-guide.md
+    pub fn catppuccin_frappe() -> Self {
+        Self {
+            dark: true,
+            background: hex("#303446"),
+            foreground: hex("#c6d0f5"),
+            cursor: hex("#f2d5cf"),
+            selection: hex("#494e63"),
+            line_highlight: hex("#3f4458"),
+            gutter: hex("#838ba7"),
+            gutter_active: hex("#babbf1"),
+            keyword: hex("#ca9ee6"),
+            string: hex("#a6d189"),
+            number: hex("#ef9f76"),
+            comment: hex("#949cbb"),
+            function: hex("#8caaee"),
+            r#type: hex("#e5c890"),
+            operator: hex("#99d1db"),
+            identifier: hex("#c6d0f5"),
+            key: hex("#8caaee"),
+            variable: hex("#ea999c"),
+            punctuation: hex("#a5adce"),
+            bracket_match: hex("#81c8be"),
+            error: hex("#e78284"),
+            warning: hex("#e5c890"),
+        }
+    }
+
+    /// Catppuccin Macchiato, the middle dark flavor: the slots of
+    /// [`EditorTheme::catppuccin_frappe`], read from the Macchiato palette.
+    pub fn catppuccin_macchiato() -> Self {
+        Self {
+            dark: true,
+            background: hex("#24273a"),
+            foreground: hex("#cad3f5"),
+            cursor: hex("#f4dbd6"),
+            selection: hex("#404459"),
+            line_highlight: hex("#35384d"),
+            gutter: hex("#8087a2"),
+            gutter_active: hex("#b7bdf8"),
+            keyword: hex("#c6a0f6"),
+            string: hex("#a6da95"),
+            number: hex("#f5a97f"),
+            comment: hex("#939ab7"),
+            function: hex("#8aadf4"),
+            r#type: hex("#eed49f"),
+            operator: hex("#91d7e3"),
+            identifier: hex("#cad3f5"),
+            key: hex("#8aadf4"),
+            variable: hex("#ee99a0"),
+            punctuation: hex("#a5adcb"),
+            bracket_match: hex("#8bd5ca"),
+            error: hex("#ed8796"),
+            warning: hex("#eed49f"),
+        }
+    }
+
+    /// Catppuccin Mocha, the darkest flavor: the slots of
+    /// [`EditorTheme::catppuccin_frappe`], read from the Mocha palette.
+    pub fn catppuccin_mocha() -> Self {
+        Self {
+            dark: true,
+            background: hex("#1e1e2e"),
+            foreground: hex("#cdd6f4"),
+            cursor: hex("#f5e0dc"),
+            selection: hex("#3b3d4f"),
+            line_highlight: hex("#303042"),
+            gutter: hex("#7f849c"),
+            gutter_active: hex("#b4befe"),
+            keyword: hex("#cba6f7"),
+            string: hex("#a6e3a1"),
+            number: hex("#fab387"),
+            comment: hex("#9399b2"),
+            function: hex("#89b4fa"),
+            r#type: hex("#f9e2af"),
+            operator: hex("#89dceb"),
+            identifier: hex("#cdd6f4"),
+            key: hex("#89b4fa"),
+            variable: hex("#eba0ac"),
+            punctuation: hex("#a6adc8"),
+            bracket_match: hex("#94e2d5"),
+            error: hex("#f38ba8"),
+            warning: hex("#f9e2af"),
+        }
+    }
+
+    /// Catppuccin Latte, the one light flavor.
+    ///
+    /// The slots of [`EditorTheme::catppuccin_frappe`], with two moved where
+    /// Latte's own values would break the floors every built-in is held to.
+    /// Latte's yellow types sit at 2.31:1 against `base` and its `overlay2`
+    /// at 3.49:1, so the guide's comment color would be louder than half the
+    /// token classes on a light page; the comment drops two steps to
+    /// `overlay0`, the last overlay tone, and punctuation keeps the guide's
+    /// `overlay2`, which is then louder than the comment as it should be. And
+    /// the `rosewater` caret is 2.34:1, too faint to find on the page; it is
+    /// darkened in lightness alone, hue and saturation kept, until it reaches
+    /// 3:1 — the guide's own rule that legibility comes first.
+    pub fn catppuccin_latte() -> Self {
+        Self {
+            dark: false,
+            background: hex("#eff1f5"),
+            foreground: hex("#4c4f69"),
+            cursor: hex("#d46e58"),
+            selection: hex("#d2d4dc"),
+            line_highlight: hex("#dfe1e7"),
+            gutter: hex("#8c8fa1"),
+            gutter_active: hex("#7287fd"),
+            keyword: hex("#8839ef"),
+            string: hex("#40a02b"),
+            number: hex("#fe640b"),
+            comment: hex("#9ca0b0"),
+            function: hex("#1e66f5"),
+            r#type: hex("#df8e1d"),
+            operator: hex("#04a5e5"),
+            identifier: hex("#4c4f69"),
+            key: hex("#1e66f5"),
+            variable: hex("#e64553"),
+            punctuation: hex("#7c7f93"),
+            bracket_match: hex("#179299"),
+            error: hex("#d20f39"),
+            warning: hex("#df8e1d"),
+        }
+    }
 }
 
 /// Parses a color a built-in palette spelled out.
@@ -401,6 +548,14 @@ const ID_SOLARIZED_LIGHT: &str = "solarized-light";
 const ID_GRUVBOX_DARK: &str = "gruvbox-dark";
 /// Id of the Dracula editor theme.
 const ID_DRACULA: &str = "dracula";
+/// Id of the Catppuccin Frappé editor theme.
+const ID_CATPPUCCIN_FRAPPE: &str = "catppuccin-frappe";
+/// Id of the Catppuccin Macchiato editor theme.
+const ID_CATPPUCCIN_MACCHIATO: &str = "catppuccin-macchiato";
+/// Id of the Catppuccin Mocha editor theme.
+const ID_CATPPUCCIN_MOCHA: &str = "catppuccin-mocha";
+/// Id of the Catppuccin Latte editor theme.
+const ID_CATPPUCCIN_LATTE: &str = "catppuccin-latte";
 
 /// One entry of the built-in editor theme table.
 struct BuiltinEditorTheme {
@@ -417,8 +572,8 @@ struct BuiltinEditorTheme {
 
 /// Every built-in editor theme, in the order [`crate::theme`] lists its own.
 ///
-/// The six ids are exactly the six ids of the built-in *chrome* themes, name
-/// for name and in the same order, which is what the settings option that keeps
+/// The ids are exactly the ids of the built-in *chrome* themes, name for
+/// name and in the same order, which is what the settings option that keeps
 /// the editor in step with the chrome is built on: it resolves the chrome
 /// theme's id in this table and always finds the syntax palette drawn by
 /// whoever drew the window around it. Picking a built-in chrome theme therefore
@@ -428,7 +583,7 @@ struct BuiltinEditorTheme {
 /// design — see [`EditorThemeRegistry::is_builtin`] — since a theme of the
 /// user's own can exist on one side and not the other, and the two settings
 /// stay independently selectable.
-const BUILTIN_EDITOR_THEMES: [BuiltinEditorTheme; 6] = [
+const BUILTIN_EDITOR_THEMES: [BuiltinEditorTheme; 10] = [
     BuiltinEditorTheme {
         id: ID_ONE_DARK,
         name: "One Dark",
@@ -464,6 +619,30 @@ const BUILTIN_EDITOR_THEMES: [BuiltinEditorTheme; 6] = [
         name: "Dracula",
         dark: true,
         build: EditorTheme::dracula,
+    },
+    BuiltinEditorTheme {
+        id: ID_CATPPUCCIN_FRAPPE,
+        name: "Catppuccin Frappé",
+        dark: true,
+        build: EditorTheme::catppuccin_frappe,
+    },
+    BuiltinEditorTheme {
+        id: ID_CATPPUCCIN_MACCHIATO,
+        name: "Catppuccin Macchiato",
+        dark: true,
+        build: EditorTheme::catppuccin_macchiato,
+    },
+    BuiltinEditorTheme {
+        id: ID_CATPPUCCIN_MOCHA,
+        name: "Catppuccin Mocha",
+        dark: true,
+        build: EditorTheme::catppuccin_mocha,
+    },
+    BuiltinEditorTheme {
+        id: ID_CATPPUCCIN_LATTE,
+        name: "Catppuccin Latte",
+        dark: false,
+        build: EditorTheme::catppuccin_latte,
     },
 ];
 
@@ -877,7 +1056,7 @@ mod tests {
     #[test]
     fn every_builtin_id_resolves_and_is_listed_once() {
         let mut ids: Vec<&str> = BUILTIN_EDITOR_THEMES.iter().map(|theme| theme.id).collect();
-        assert_eq!(ids.len(), 6);
+        assert_eq!(ids.len(), 10);
         ids.sort_unstable();
         let unique = ids.len();
         ids.dedup();
@@ -893,7 +1072,7 @@ mod tests {
     /// Both sides are covered, so that neither is the only one anybody looked
     /// at — which is exactly how a palette that is unreadable on the other side
     /// gets shipped. The split is lopsided because the chrome table's is: the
-    /// six built-ins are the same six on both sides, and four of those six
+    /// built-ins are the same ten on both sides, and seven of those ten
     /// published palettes are dark ones.
     #[test]
     fn the_builtin_editor_themes_cover_both_sides() {
@@ -901,8 +1080,8 @@ mod tests {
             .iter()
             .filter(|theme| theme.dark)
             .count();
-        assert_eq!(dark, 4);
-        assert_eq!(BUILTIN_EDITOR_THEMES.len() - dark, 2);
+        assert_eq!(dark, 7);
+        assert_eq!(BUILTIN_EDITOR_THEMES.len() - dark, 3);
     }
 
     #[test]

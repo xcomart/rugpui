@@ -50,7 +50,8 @@ readonly FRAMES=72
 
 # Every palette a per-palette shot is taken in, in the order `--theme` names
 # them.
-readonly PALETTES=(dark light solarized-dark solarized-light gruvbox-dark dracula)
+readonly PALETTES=(dark light solarized-dark solarized-light gruvbox-dark dracula
+    catppuccin-frappe catppuccin-macchiato catppuccin-mocha catppuccin-latte)
 
 # The whole-window gallery pictures, which are taken *with* their decoration —
 # they are what the README opens with, and a window in a page is a window.

@@ -1,6 +1,6 @@
 //! The user's own UI themes and editor themes, as files.
 //!
-//! Six chrome themes and six editor themes ship with this crate; anything
+//! Ten chrome themes and ten editor themes ship with this crate; anything
 //! beyond that comes from a `*.json` file dropped into one of two directories
 //! the host application names through [`ThemeDirs`]. Each file's stem is the id
 //! the theme is selected by, so `<editor themes>/tokyo-night.json` is the editor

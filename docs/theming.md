@@ -85,12 +85,12 @@ worked out from the eleven when absent:
 direction comes from the palette's own `dark` flag rather than from the color,
 because a light theme's surfaces sit near the top of the lightness axis where
 "add a little" runs out of room. Unlike `icon`, these five *can* be spelled out
-— a grid header is a design choice, not merely a legibility floor — and all six
-built-ins make that choice by hand; `ThemeFile::from_theme` always writes them,
+— a grid header is a design choice, not merely a legibility floor — and every
+built-in makes that choice by hand; `ThemeFile::from_theme` always writes them,
 even ones that were derived on the way in, so a theme that has been through the
 editor stays editable.
 
-### The six built-ins
+### The ten built-ins
 
 | id | constructor | dark |
 |---|---|---|
@@ -100,12 +100,19 @@ editor stays editable.
 | `solarized-light` | `Theme::solarized_light()` | no |
 | `gruvbox-dark` | `Theme::gruvbox_dark()` | yes |
 | `dracula` | `Theme::dracula()` | yes |
+| `catppuccin-frappe` | `Theme::catppuccin_frappe()` | yes |
+| `catppuccin-macchiato` | `Theme::catppuccin_macchiato()` | yes |
+| `catppuccin-mocha` | `Theme::catppuccin_mocha()` | yes |
+| `catppuccin-latte` | `Theme::catppuccin_latte()` | no |
+
+Each is an adaptation of a published palette; see
+[Where the built-in palettes come from](#where-the-built-in-palettes-come-from).
 
 `Theme::default()` is `Theme::dark()`. The two legacy ids `dark` and `light` —
 what the defaults went by before the themes had ids — still resolve, to
 `one-dark` and `one-light`.
 
-The same handful of widgets in each of the six, which between them wear most of
+The same handful of widgets in each of the ten, which between them wear most of
 the slots above:
 
 | `one-dark` | `one-light` |
@@ -119,6 +126,14 @@ the slots above:
 | `gruvbox-dark` | `dracula` |
 | --- | --- |
 | ![Widgets in gruvbox-dark](./screenshots/theme/gruvbox-dark.png) | ![Widgets in dracula](./screenshots/theme/dracula.png) |
+
+| `catppuccin-frappe` | `catppuccin-macchiato` |
+| --- | --- |
+| ![Widgets in catppuccin-frappe](./screenshots/theme/catppuccin-frappe.png) | ![Widgets in catppuccin-macchiato](./screenshots/theme/catppuccin-macchiato.png) |
+
+| `catppuccin-mocha` | `catppuccin-latte` |
+| --- | --- |
+| ![Widgets in catppuccin-mocha](./screenshots/theme/catppuccin-mocha.png) | ![Widgets in catppuccin-latte](./screenshots/theme/catppuccin-latte.png) |
 
 ### Reading and setting
 
@@ -233,14 +248,17 @@ What replaces derivation is forgiveness of a different shape: an unparseable
 slot falls back to the built-in theme **of the same darkness**, so a typo in a
 light theme cannot drop a near-black keyword onto a near-white page.
 
-### The six built-ins
+### The ten built-ins
 
 `EditorTheme::one_dark()`, `one_light()`, `solarized_dark()`,
-`solarized_light()`, `gruvbox_dark()`, `dracula()` — under the ids `one-dark`,
-`one-light`, `solarized-dark`, `solarized-light`, `gruvbox-dark`, `dracula`.
-`EditorTheme::default()` is `one_dark()`.
+`solarized_light()`, `gruvbox_dark()`, `dracula()`, `catppuccin_frappe()`,
+`catppuccin_macchiato()`, `catppuccin_mocha()`, `catppuccin_latte()` — under
+the ids `one-dark`, `one-light`, `solarized-dark`, `solarized-light`,
+`gruvbox-dark`, `dracula`, `catppuccin-frappe`, `catppuccin-macchiato`,
+`catppuccin-mocha`, `catppuccin-latte`. `EditorTheme::default()` is
+`one_dark()`.
 
-Those are exactly the six ids of the built-in *chrome* themes, name for name and
+Those are exactly the ten ids of the built-in *chrome* themes, name for name and
 in the same order, which is what a "keep the editor in step with the chrome"
 setting is built on: it resolves the chrome theme's id in the editor table and
 always finds the syntax palette drawn by whoever drew the window around it. That
@@ -262,6 +280,14 @@ the picture beside the current-line band and the caret:
 | `gruvbox-dark` | `dracula` |
 | --- | --- |
 | ![A statement in gruvbox-dark](./screenshots/editor/theme-gruvbox-dark.png) | ![A statement in dracula](./screenshots/editor/theme-dracula.png) |
+
+| `catppuccin-frappe` | `catppuccin-macchiato` |
+| --- | --- |
+| ![A statement in catppuccin-frappe](./screenshots/editor/theme-catppuccin-frappe.png) | ![A statement in catppuccin-macchiato](./screenshots/editor/theme-catppuccin-macchiato.png) |
+
+| `catppuccin-mocha` | `catppuccin-latte` |
+| --- | --- |
+| ![A statement in catppuccin-mocha](./screenshots/editor/theme-catppuccin-mocha.png) | ![A statement in catppuccin-latte](./screenshots/editor/theme-catppuccin-latte.png) |
 
 ### Reading, setting, resolving
 
@@ -469,7 +495,7 @@ tooltip; the three tooltip builders in `rugpui::tooltip` scale.
 ```mermaid
 flowchart LR
     file["themes/tokyo-night.json<br/>ThemeFile"] --> store["theme_store::reload<br/>load_dir → slug(stem) → to_theme()"]
-    builtin["Theme::dark() … Theme::dracula()"] --> reg
+    builtin["Theme::dark() … Theme::catppuccin_latte()"] --> reg
     store -->|"set_custom(Vec&lt;CustomUiTheme&gt;)"| reg["ThemeRegistry (Global)"]
     reg -->|"resolve(id, cx)"| resolved["Theme"]
     resolved -->|"set_theme(theme, cx)"| global["Theme (Global)"]
@@ -483,6 +509,31 @@ Note where the derivation happens: `ThemeFile::to_theme()`, on the way out of
 the store. By the time a `Theme` exists, `icon` and any absent `grid_*` slot are
 already settled, so nothing downstream ever has to ask whether a slot was
 written down.
+
+## Where the built-in palettes come from
+
+None of the ten palettes is original to rugpui. Each one adapts a color scheme
+someone else designed and published, and every one of those is released under
+the MIT license. The values in `theme.rs` and `editor_theme.rs` are the
+published colors; the constructors' doc comments say which published tone
+fills which slot, and where a slot had to be extrapolated or moved for
+legibility.
+
+| Built-in ids | Original | Author | License |
+| --- | --- | --- | --- |
+| `one-dark`, `one-light` | Atom's [One Dark](https://github.com/atom/atom/tree/master/packages/one-dark-syntax) and [One Light](https://github.com/atom/atom/tree/master/packages/one-light-syntax) syntax and UI themes | GitHub Inc. | [MIT](https://github.com/atom/atom/blob/master/LICENSE.md) |
+| `solarized-dark`, `solarized-light` | [Solarized](https://ethanschoonover.com/solarized/) | Ethan Schoonover | [MIT](https://github.com/altercation/solarized/blob/master/LICENSE) |
+| `gruvbox-dark` | [gruvbox](https://github.com/morhetz/gruvbox), with the ANSI layout of [gruvbox-contrib](https://github.com/morhetz/gruvbox-contrib) | Pavel Pertsev (morhetz) | MIT/X11, as stated in the gruvbox README |
+| `dracula` | [Dracula](https://draculatheme.com/) | Dracula Theme, created by Zeno Rocha | [MIT](https://github.com/dracula/dracula-theme/blob/main/LICENSE) |
+| `catppuccin-frappe`, `catppuccin-macchiato`, `catppuccin-mocha`, `catppuccin-latte` | [Catppuccin](https://catppuccin.com/), from the [palette](https://github.com/catppuccin/palette) (v1.8.0) and its [style guide](https://github.com/catppuccin/catppuccin/blob/main/docs/style-guide.md) | Catppuccin | [MIT](https://github.com/catppuccin/catppuccin/blob/main/LICENSE) |
+
+Each project only names its colors; how they fill rugpui's slots is rugpui's own
+reading of the project's guidance, so a palette here may differ from the same
+scheme in another editor. Two places where rugpui departs on purpose: the
+Dracula editor theme's current-line band, which the specification does not tell
+apart from the selection, and three slots of Catppuccin Latte (the comment, the
+caret and the grid's key mark), whose published colors fall short of the
+contrast every built-in is tested against.
 
 ## Writing your own theme
 

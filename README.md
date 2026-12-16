@@ -27,9 +27,10 @@ Every widget in this repository, in one window, in the two default palettes:
 ![The rugpui gallery in the light palette](docs/screenshots/gallery-light.png)
 
 Run it yourself with `cargo run -p rugpui-gallery -- --theme light`; `--theme`
-takes any of the six built-in palettes (`dark`, `light`, `solarized-dark`,
-`solarized-light`, `gruvbox-dark`, `dracula`) and picks the matching editor
-palette with it. The two screenshots above are that window captured at 1180×1020
+takes any of the ten built-in palettes (`dark`, `light`, `solarized-dark`,
+`solarized-light`, `gruvbox-dark`, `dracula`, `catppuccin-frappe`,
+`catppuccin-macchiato`, `catppuccin-mocha`, `catppuccin-latte`) and picks the
+matching editor palette with it. The two screenshots above are that window captured at 1180×1020
 in `dark` and in `light`; `scripts/docshots.sh --gallery` takes them both again
 and writes them back to `docs/screenshots/gallery-<theme>.png`.
 
