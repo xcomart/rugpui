@@ -9,6 +9,8 @@ revision past it.
 
 ## [Unreleased]
 
+## [0.1.20] - 2026-12-17
+
 ### Added
 
 - Four Catppuccin palettes, Frappé, Macchiato, Mocha and Latte, as built-in
@@ -34,6 +36,13 @@ revision past it.
   root unless a part with its own scroll area is nearly all it holds — gpui
   scrolls by the root's size, so a root squeezed below its content cuts off
   what does not fit instead of scrolling to it.
+
+### Fixed
+
+- serde_json was updated to 1.0.157 for RUSTSEC-2026-0649, -0650 and -0659,
+  and pin-project-lite and serde moved off yanked releases. A consumer running
+  `cargo deny` updates them in its own lockfile with
+  `cargo update -p serde_json -p pin-project-lite -p serde`.
 
 ## [0.1.19] - 2026-11-30
 
@@ -576,7 +585,8 @@ revision past it.
 - `rugpui-shell`: a NaN pane split ratio is refused.
 - rustls was updated to 0.23.46 for RUSTSEC-2026-0285, -0346, -0348 and -0349.
 
-[Unreleased]: https://github.com/xcomart/rugpui/compare/v0.1.19...dev
+[Unreleased]: https://github.com/xcomart/rugpui/compare/v0.1.20...dev
+[0.1.20]: https://github.com/xcomart/rugpui/compare/v0.1.19...v0.1.20
 [0.1.19]: https://github.com/xcomart/rugpui/compare/v0.1.18...v0.1.19
 [0.1.18]: https://github.com/xcomart/rugpui/compare/v0.1.17...v0.1.18
 [0.1.17]: https://github.com/xcomart/rugpui/compare/v0.1.16...v0.1.17
