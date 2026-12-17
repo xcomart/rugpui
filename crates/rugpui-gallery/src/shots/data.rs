@@ -662,7 +662,7 @@ fn editor_find(window: &mut Window, cx: &mut App) -> AnyView {
     editor_panel(cx, editor)
 }
 
-/// A short listing, taken once per palette: the same code in each of the six
+/// A short listing, taken once per palette: the same code in each of the
 /// editor themes.
 fn editor_theme(_window: &mut Window, cx: &mut App) -> AnyView {
     let editor = cx.new(|cx| {

@@ -191,7 +191,7 @@ fn window_controls(_window: &mut Window, cx: &mut App) -> AnyView {
 /// A handful of widgets that between them wear most of a [`Theme`]'s slots, so
 /// that one picture per palette says what the palette actually looks like.
 ///
-/// Taken once for each of the six built-ins; the script drives that loop and
+/// Taken once for each of the built-ins; the script drives that loop and
 /// files the answers under `docs/screenshots/theme/<id>.png`.
 fn sample(_window: &mut Window, cx: &mut App) -> AnyView {
     bare(cx, |_window, cx| {

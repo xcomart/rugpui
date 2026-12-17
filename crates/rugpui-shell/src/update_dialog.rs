@@ -899,12 +899,7 @@ impl Render for UpdateDialog {
             DIALOG_WIDTH
         };
         let title = self.title(cx);
-        let body = div()
-            .flex()
-            .flex_col()
-            .gap(px(14.))
-            .child(self.message(cx))
-            .child(self.buttons(cx));
+        let body = div().flex().flex_col().gap(px(14.)).child(self.message(cx));
 
         let on_dismiss = {
             let this = cx.entity();
@@ -939,13 +934,16 @@ impl Render for UpdateDialog {
                     dialog.release_scrollbar(cx);
                 }),
             )
-            .child(modal(
-                "update-modal",
-                title,
-                rugpui::scaled(width, cx),
-                body,
-                on_dismiss,
-            ))
+            .child(
+                modal(
+                    "update-modal",
+                    title,
+                    rugpui::scaled(width, cx),
+                    body,
+                    on_dismiss,
+                )
+                .footer(self.buttons(cx)),
+            )
     }
 }
 

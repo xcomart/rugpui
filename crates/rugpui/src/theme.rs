@@ -9,7 +9,7 @@
 //!
 //! # Themes and their ids
 //!
-//! Six themes ship with the crate. A theme can also come from a file:
+//! Ten themes ship with the crate. A theme can also come from a file:
 //! [`ThemeFile`] is the on-disk form, [`crate::theme_store`] reads the files,
 //! and [`ThemeRegistry`] is where the two kinds are listed and resolved
 //! together.
@@ -30,7 +30,7 @@
 //! this crate reads unchanged — has to keep loading, so the grid slots are
 //! optional on the way in and worked out from the eleven when they are absent.
 //! Unlike [`Theme::icon`] they *can* be spelled out: a grid header is a design
-//! choice, not merely a legibility floor, and the six built-in themes all make
+//! choice, not merely a legibility floor, and the built-in themes all make
 //! that choice by hand.
 
 use gpui::{App, Global, Hsla, Rgba, hsla};
@@ -308,11 +308,226 @@ impl Theme {
         }
         .into()
     }
+
+    /// Chrome for Catppuccin Frappé, the lightest of Catppuccin's three dark
+    /// flavors.
+    ///
+    /// The slots follow the [style guide] the Catppuccin project publishes,
+    /// and every Catppuccin constructor here fills them the same way, so the
+    /// four differ only in the palette they read. See [`Theme::catppuccin`].
+    ///
+    /// [style guide]: https://github.com/catppuccin/catppuccin/blob/main/docs/style-guide.md
+    pub fn catppuccin_frappe() -> Self {
+        Self::catppuccin(&CatppuccinFlavor {
+            dark: true,
+            base: "#303446",
+            mantle: "#292c3c",
+            crust: "#232634",
+            surface0: "#414559",
+            surface1: "#51576d",
+            surface2: "#626880",
+            text: "#c6d0f5",
+            subtext0: "#a5adce",
+            mauve: "#ca9ee6",
+            red: "#e78284",
+            green: "#a6d189",
+            overlay: "#2326349e",
+            grid_row_alt: "#383c50",
+            grid_selection: "#ca9ee647",
+            grid_null: "#838ba7",
+            grid_pk: "#e5c890",
+        })
+    }
+
+    /// Chrome for Catppuccin Macchiato, the middle dark flavor.
+    ///
+    /// The same slots as [`Theme::catppuccin_frappe`], read from the
+    /// Macchiato palette.
+    pub fn catppuccin_macchiato() -> Self {
+        Self::catppuccin(&CatppuccinFlavor {
+            dark: true,
+            base: "#24273a",
+            mantle: "#1e2030",
+            crust: "#181926",
+            surface0: "#363a4f",
+            surface1: "#494d64",
+            surface2: "#5b6078",
+            text: "#cad3f5",
+            subtext0: "#a5adcb",
+            mauve: "#c6a0f6",
+            red: "#ed8796",
+            green: "#a6da95",
+            overlay: "#1819269e",
+            grid_row_alt: "#2d3044",
+            grid_selection: "#c6a0f647",
+            grid_null: "#8087a2",
+            grid_pk: "#eed49f",
+        })
+    }
+
+    /// Chrome for Catppuccin Mocha, the darkest flavor.
+    ///
+    /// The same slots as [`Theme::catppuccin_frappe`], read from the Mocha
+    /// palette.
+    pub fn catppuccin_mocha() -> Self {
+        Self::catppuccin(&CatppuccinFlavor {
+            dark: true,
+            base: "#1e1e2e",
+            mantle: "#181825",
+            crust: "#11111b",
+            surface0: "#313244",
+            surface1: "#45475a",
+            surface2: "#585b70",
+            text: "#cdd6f4",
+            subtext0: "#a6adc8",
+            mauve: "#cba6f7",
+            red: "#f38ba8",
+            green: "#a6e3a1",
+            overlay: "#11111b9e",
+            grid_row_alt: "#282839",
+            grid_selection: "#cba6f747",
+            grid_null: "#7f849c",
+            grid_pk: "#f9e2af",
+        })
+    }
+
+    /// Chrome for Catppuccin Latte, the one light flavor.
+    ///
+    /// The same slots as [`Theme::catppuccin_frappe`], with the grid read from
+    /// the light end. The header is `crust`, a shade below the `mantle` chrome
+    /// as the other light themes have it, and the backdrop is `text` rather
+    /// than `crust`, since a near-white veil would not dim anything.
+    ///
+    /// Two grid marks move off the slot the dark flavors give them, because
+    /// Latte's own values fall short of [`MIN_GRID_TEXT_CONTRAST`]: the `NULL`
+    /// marker takes `overlay2`, one step towards the text from the
+    /// `overlay1` it would have, and the key mark is Latte's yellow
+    /// `#df8e1d` darkened in lightness alone until it clears the header and
+    /// the page — the guide's own rule that legibility comes first.
+    pub fn catppuccin_latte() -> Self {
+        Self::catppuccin(&CatppuccinFlavor {
+            dark: false,
+            base: "#eff1f5",
+            mantle: "#e6e9ef",
+            crust: "#dce0e8",
+            surface0: "#ccd0da",
+            surface1: "#bcc0cc",
+            surface2: "#acb0be",
+            text: "#4c4f69",
+            subtext0: "#6c6f85",
+            mauve: "#8839ef",
+            red: "#d20f39",
+            green: "#40a02b",
+            overlay: "#4c4f6966",
+            grid_row_alt: "#ebedf2",
+            grid_selection: "#8839ef38",
+            grid_null: "#7c7f93",
+            grid_pk: "#b27117",
+        })
+    }
+
+    /// The one mapping the four Catppuccin flavors share.
+    ///
+    /// The style guide names the roles, and the chrome takes them as named:
+    /// `base` is the page, `mantle` the secondary panes, the three surfaces
+    /// the hovered, pressed and outlined states in that order, `text` the
+    /// body copy and `subtext0` the labels. The accent is `mauve`, the
+    /// default accent of Catppuccin's own ports, and the guide's
+    /// "on accent" color is `base`, which is what a primary button already
+    /// draws its label in. Red and green are the guide's errors and success.
+    ///
+    /// The grid header is `surface0` on the dark flavors, a step above the
+    /// page; the stripe is halfway between the page and that step, since the
+    /// palette names no tone in between. The selection is the accent at the
+    /// alpha the other built-ins use, the `NULL` marker is `overlay1` — the
+    /// guide's "subtle" — and the key mark is `yellow`, the color the guide
+    /// gives types and annotations.
+    fn catppuccin(flavor: &CatppuccinFlavor) -> Self {
+        Palette {
+            dark: flavor.dark,
+            background: hex(flavor.base),
+            surface: hex(flavor.mantle),
+            surface_hover: hex(flavor.surface0),
+            surface_active: hex(flavor.surface1),
+            border: hex(flavor.surface2),
+            text: hex(flavor.text),
+            text_muted: hex(flavor.subtext0),
+            accent: hex(flavor.mauve),
+            danger: hex(flavor.red),
+            success: hex(flavor.green),
+            overlay: hex(flavor.overlay),
+            grid_header: Some(hex(if flavor.dark {
+                flavor.surface0
+            } else {
+                flavor.crust
+            })),
+            grid_row_alt: Some(hex(flavor.grid_row_alt)),
+            grid_selection: Some(hex(flavor.grid_selection)),
+            grid_null: Some(hex(flavor.grid_null)),
+            grid_pk: Some(hex(flavor.grid_pk)),
+        }
+        .into()
+    }
+}
+
+/// The Catppuccin colors one chrome palette reads, by the names the
+/// [Catppuccin palette](https://github.com/catppuccin/palette) gives them.
+///
+/// The last five are not palette colors but what [`Theme::catppuccin`] makes
+/// of them for one flavor — a blend, an alpha, a step that differs between the
+/// light flavor and the dark ones — written out so that each constructor shows
+/// every value it ships.
+struct CatppuccinFlavor {
+    /// Whether the flavor is a dark one.
+    dark: bool,
+    /// `base`.
+    base: &'static str,
+    /// `mantle`.
+    mantle: &'static str,
+    /// `crust`.
+    crust: &'static str,
+    /// `surface0`.
+    surface0: &'static str,
+    /// `surface1`.
+    surface1: &'static str,
+    /// `surface2`.
+    surface2: &'static str,
+    /// `text`.
+    text: &'static str,
+    /// `subtext0`.
+    subtext0: &'static str,
+    /// `mauve`.
+    mauve: &'static str,
+    /// `red`.
+    red: &'static str,
+    /// `green`.
+    green: &'static str,
+    /// The modal backdrop: `crust` at the alpha the other dark built-ins
+    /// use, or `text` on the light flavor.
+    overlay: &'static str,
+    /// The zebra stripe: halfway from `base` to the header's neighbor.
+    grid_row_alt: &'static str,
+    /// The grid selection: `mauve`, translucent.
+    grid_selection: &'static str,
+    /// The `NULL` marker.
+    grid_null: &'static str,
+    /// The primary-key mark.
+    grid_pk: &'static str,
+}
+
+/// Parses a color a built-in palette spelled out.
+///
+/// Panicking is right here and only here: the argument is a literal in this
+/// file, so a failure is a typo caught by the first test that touches the
+/// theme, not anything a user can reach. Every color that comes from *outside*
+/// goes through [`parse_hex`] and falls back instead.
+fn hex(value: &str) -> Hsla {
+    parse_hex(value).expect("a built-in theme color is a valid hex string")
 }
 
 /// The colors a theme *spells out*, before the derived ones are worked out.
 ///
-/// Every `Theme` in the application is built from one of these — the six
+/// Every `Theme` in the application is built from one of these — the
 /// built-in palettes above and [`ThemeFile::to_theme`] all end in
 /// `Palette { … }.into()` — which is the point of the type: a slot that has to
 /// hold for *any* palette can then be derived in the single [`From`] impl below
@@ -605,6 +820,14 @@ const ID_SOLARIZED_LIGHT: &str = "solarized-light";
 const ID_GRUVBOX_DARK: &str = "gruvbox-dark";
 /// Id of the Dracula theme.
 const ID_DRACULA: &str = "dracula";
+/// Id of the Catppuccin Frappé theme.
+const ID_CATPPUCCIN_FRAPPE: &str = "catppuccin-frappe";
+/// Id of the Catppuccin Macchiato theme.
+const ID_CATPPUCCIN_MACCHIATO: &str = "catppuccin-macchiato";
+/// Id of the Catppuccin Mocha theme.
+const ID_CATPPUCCIN_MOCHA: &str = "catppuccin-mocha";
+/// Id of the Catppuccin Latte theme.
+const ID_CATPPUCCIN_LATTE: &str = "catppuccin-latte";
 
 /// What [`ID_ONE_DARK`] was called before the themes had ids.
 const LEGACY_ID_DARK: &str = "dark";
@@ -626,7 +849,7 @@ struct BuiltinTheme {
 
 /// Every built-in theme, in presentation order: the two defaults first, then
 /// the borrowed palettes, dark before light where a family has both.
-const BUILTIN_THEMES: [BuiltinTheme; 6] = [
+const BUILTIN_THEMES: [BuiltinTheme; 10] = [
     BuiltinTheme {
         id: ID_ONE_DARK,
         name: "One Dark",
@@ -662,6 +885,30 @@ const BUILTIN_THEMES: [BuiltinTheme; 6] = [
         name: "Dracula",
         dark: true,
         build: Theme::dracula,
+    },
+    BuiltinTheme {
+        id: ID_CATPPUCCIN_FRAPPE,
+        name: "Catppuccin Frappé",
+        dark: true,
+        build: Theme::catppuccin_frappe,
+    },
+    BuiltinTheme {
+        id: ID_CATPPUCCIN_MACCHIATO,
+        name: "Catppuccin Macchiato",
+        dark: true,
+        build: Theme::catppuccin_macchiato,
+    },
+    BuiltinTheme {
+        id: ID_CATPPUCCIN_MOCHA,
+        name: "Catppuccin Mocha",
+        dark: true,
+        build: Theme::catppuccin_mocha,
+    },
+    BuiltinTheme {
+        id: ID_CATPPUCCIN_LATTE,
+        name: "Catppuccin Latte",
+        dark: false,
+        build: Theme::catppuccin_latte,
     },
 ];
 
@@ -1269,7 +1516,7 @@ mod tests {
     #[test]
     fn every_builtin_id_resolves_and_is_listed_once() {
         let mut ids: Vec<&str> = BUILTIN_THEMES.iter().map(|theme| theme.id).collect();
-        assert_eq!(ids.len(), 6);
+        assert_eq!(ids.len(), 10);
         ids.sort_unstable();
         let unique = ids.len();
         ids.dedup();
@@ -1477,7 +1724,7 @@ mod tests {
             .min(contrast_ratio(theme.grid_pk, theme.background))
     }
 
-    /// The six palettes spell their grid colors out by hand, so the derivation
+    /// The built-in palettes spell their grid colors out by hand, so the derivation
     /// is not what makes them legible — this is the check that the hand-picked
     /// values were picked well, on the light themes as much as the dark ones.
     #[test]

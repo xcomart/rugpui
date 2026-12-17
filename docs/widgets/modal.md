@@ -37,7 +37,7 @@ pub fn fit_label_width<L: AsRef<str>>(
 | --- | --- |
 | `id` | Element id of the backdrop; the panel takes `(id, "panel")`. Unique among siblings. |
 | `title` | Text of the 44 px header band. |
-| `width` | Fixed panel width. The height is the content's, capped by the window. |
+| `width` | Fixed panel width. The height is the content's, capped by the window: past that the body scrolls, with the overlay bar. |
 | `body` | Anything that is an element; converted with `into_any_element()`. |
 | `on_dismiss` | Called when the **backdrop** is clicked — and, with `escape_dismisses`, on `Escape`. Clicks on the panel itself are swallowed. |
 
@@ -45,6 +45,7 @@ pub fn fit_label_width<L: AsRef<str>>(
 
 | method | default | effect |
 | --- | --- | --- |
+| `footer(element)` | none | The dialog's buttons, at the bottom of the panel and outside the body's scroll area: in a window too short for the dialog the footer keeps its place and only the body scrolls. Without one the buttons would scroll away with the body. |
 | `initial_focus(&FocusHandle)` | none | Focuses that control as the dialog first appears — the default button, or Cancel when the default would destroy something. The control tracks the handle: `Button::focus_handle(&h)` or a field's own. |
 | `autofocus(bool)` | `false` | Focuses the panel itself as it appears, so `Enter`, `Escape` and `Tab` reach the dialog rather than what was focused behind it. Ignored when `initial_focus` is set. |
 | `on_confirm(handler)` | none | `Enter` runs it — on the panel, or in a one-line `TextInput` with no `on_submit`. A focused button, checkbox or open dropdown keeps `Enter` for itself. |
@@ -102,23 +103,17 @@ let on_dismiss = {
     }
 };
 
-let body = div()
-    .flex()
-    .flex_col()
-    .gap(px(14.))
-    .child(heading)
-    .child(
-        div().flex().flex_row().justify_end().child(
-            Button::new("about-close", "Close")
-                .variant(ButtonVariant::Primary)
-                .on_click({
-                    let this = this.clone();
-                    move |_, _window, cx| {
-                        this.update(cx, |dialog, cx| dialog.dismiss(cx));
-                    }
-                }),
-        ),
-    );
+let body = div().flex().flex_col().gap(px(14.)).child(heading);
+let close = div().flex().flex_row().justify_end().child(
+    Button::new("about-close", "Close")
+        .variant(ButtonVariant::Primary)
+        .on_click({
+            let this = this.clone();
+            move |_, _window, cx| {
+                this.update(cx, |dialog, cx| dialog.dismiss(cx));
+            }
+        }),
+);
 
 div()
     .id("about-dialog")
@@ -127,8 +122,23 @@ div()
     .size_full()
     .track_focus(&self.focus_handle)
     .on_key_down(cx.listener(Self::on_key_down))
-    .child(modal("about-modal", title, px(420.), body, on_dismiss))
+    .child(modal("about-modal", title, px(420.), body, on_dismiss).footer(close))
 ```
+
+## In a short window
+
+The panel is never taller than the window. When the content does not fit, the
+body scrolls between the title and the footer, so the buttons stay in view
+however small the window gets.
+
+The body keeps its own height and is scrolled whole. Its root may be
+`min_h_0()`, so that a part with a scroll area of its own gives up height
+before anything else, only when that part is all the root holds or the rest is
+a line or two. gpui measures a scroll area by its direct children, so a root
+squeezed below its content cuts off what no longer fits instead of letting the
+body scroll to it. The same rule holds inside any scroll area: its direct
+children keep their own height (`flex_none()` where a flex parent would
+shrink them).
 
 With `form_row` in the body:
 
@@ -146,7 +156,7 @@ div()
 ![A connection dialog over a dimmed backdrop](../screenshots/modal/dialog.png)
 
 *`modal("connect", "New connection", px(420.), body, on_dismiss)` with three
-`form_row(..)` fields, a checkbox and the two buttons that end it. The backdrop
+`form_row(..)` fields, a checkbox, and the two buttons in its footer. The backdrop
 covers the whole window; the card is centered and 420 px wide.*
 
 ## Where it must be rendered
@@ -202,11 +212,9 @@ window's viewport height less 64 px of margin — top and bottom combined — wi
 floor of 160 px so that a window shorter than the margin does not cap the panel
 at zero and hide it entirely.
 
-The body carries `min_h_0`, which is what lets it shrink once the panel hits that
-cap: a flex item's default minimum size is its content, which would otherwise
-push the panel past the cap instead of handing the overflow to a scroll area
-inside. A `body` that can grow past the cap should therefore put its own scroll
-area inside it — the modal will not add one.
+The body is a scroll area of its own, with the overlay bar, between the title
+and the footer: it is what gives up height once the panel hits that cap. A
+`body` needs no scroll area of its own to fit a short window.
 
 ## Theme slots
 
