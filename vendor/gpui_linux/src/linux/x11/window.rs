@@ -298,6 +298,8 @@ pub struct X11WindowState {
     // RULOGMAN PATCH: the input shape `set_input_region` last set, in device
     // pixels, `None` for the whole window.
     input_region: Option<Vec<Bounds<i32>>>,
+    // RULOGMAN PATCH: the size the renderer was last given, see `set_bounds`.
+    render_extent: Size<DevicePixels>,
     accesskit_adapter: Option<accesskit_unix::Adapter>,
 }
 
@@ -805,6 +807,9 @@ impl X11WindowState {
 
             xcb_flush(xcb);
 
+            // RULOGMAN PATCH: read ahead of the config below, for `set_bounds` to
+            // compare with.
+            let render_extent = query_render_extent(xcb, x_window)?;
             let mut renderer = {
                 let raw_window = RawWindow {
                     connection: as_raw_xcb_connection::AsRawXcbConnection::as_raw_xcb_connection(
@@ -817,7 +822,8 @@ impl X11WindowState {
                 let config = WgpuSurfaceConfig {
                     // Note: this has to be done after the GPU init, or otherwise
                     // the sizes are immediately invalidated.
-                    size: query_render_extent(xcb, x_window)?,
+                    // RULOGMAN PATCH: read above.
+                    size: render_extent,
                     // We set it to transparent by default, even if we have client-side
                     // decorations, since those seem to work on X11 even without `true` here.
                     // If the window appearance changes, then the renderer will get updated
@@ -914,6 +920,8 @@ impl X11WindowState {
                 last_insets: [frame_extent; 4],
                 // RULOGMAN PATCH: see `set_input_region`.
                 input_region: None,
+                // RULOGMAN PATCH: see `set_bounds`.
+                render_extent,
                 edge_constraints: None,
                 accesskit_adapter: None,
                 counter_id: sync_request_counter,
@@ -1418,6 +1426,12 @@ impl X11WindowStatePtr {
             if let Some(renderer) = &mut state.renderer {
                 renderer.update_drawable_size(gpu_size);
             }
+            // RULOGMAN PATCH: a move is not reported as a resize as well. The
+            // server sends one of these for every step of dragging a window, and
+            // the resize callback lays out and draws all of it again. A buffer
+            // that changed size still needs that, whatever the event said.
+            let is_resize = is_resize || state.render_extent != gpu_size;
+            state.render_extent = gpu_size;
             let result = (is_resize, state.content_size(), state.scale_factor);
             // RULOGMAN PATCH: see `update_blur_region`.
             if is_resize {
@@ -1433,7 +1447,8 @@ impl X11WindowStatePtr {
         };
 
         let mut callbacks = self.callbacks.borrow_mut();
-        if let Some(ref mut fun) = callbacks.resize {
+        // RULOGMAN PATCH: only for a resize, see above.
+        if is_resize && let Some(ref mut fun) = callbacks.resize {
             fun(content_size, scale_factor)
         }
 

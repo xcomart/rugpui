@@ -237,6 +237,19 @@ impl TestWindow {
         self.0.lock().resize_callback = Some(callback);
     }
 
+    /// RULOGMAN PATCH: simulates the window being dragged to `origin`, for the test
+    /// of `Window::moved`.
+    pub fn simulate_move(&self, origin: Point<Pixels>) {
+        let mut lock = self.0.lock();
+        lock.bounds.origin = origin;
+        let Some(mut callback) = lock.moved_callback.take() else {
+            return;
+        };
+        drop(lock);
+        callback();
+        self.0.lock().moved_callback = Some(callback);
+    }
+
     /// Simulates a display scale change through the resize callback, preserving logical bounds.
     pub fn simulate_scale_factor_change(&mut self, scale_factor: f32) {
         let size = {

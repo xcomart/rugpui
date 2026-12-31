@@ -20,6 +20,11 @@ revision past it.
 - A window with client-side decorations draws its rounded corners and its shadow
   without filling the area of the whole window once for every pixel row of a
   corner. What it looks like is unchanged.
+- Dragging a window on Linux no longer redraws it. On X11 every step of a drag
+  laid out and painted a full frame; on Wayland a client-decorated window now
+  tells the compositor which part of it is opaque. A window also stops
+  presenting its unchanged last frame for a second after the pointer crossed a
+  few controls.
 
 ## [0.1.20] - 2026-12-17
 

@@ -84,6 +84,21 @@ exclude = [
 #     to the resize grip around a client-decorated window and restates it on
 #     every frame; upstream implements the region on Wayland only, where each
 #     call also commits the surface.
+#   * `gpui_linux/src/linux/wayland/window.rs` — a client-decorated window
+#     tells the compositor which part of it is opaque: everything inside the
+#     outline but the rounded corners. Upstream declares nothing for such a
+#     window, so the compositor blends all of it with what lies behind on every
+#     frame of a drag. The region is committed with the buffer it describes.
+#   * `gpui/src/window.rs`, `gpui/src/platform/test/window.rs` and
+#     `gpui_linux/src/linux/x11/window.rs` — moving a window does not redraw
+#     it. X11 reports a move and a resize with the same event, and either one
+#     laid out and painted a full frame, once for every step of a drag.
+#     `Window::moved` still tells the bounds observers; the test window grows
+#     `simulate_move` to check it.
+#   * `gpui/src/window.rs` — no sustained presentation on Linux. After frequent
+#     input upstream presents the unchanged last frame over and over for a
+#     second, to keep a variable-rate display from slowing down; there it only
+#     kept the GPU busy after the pointer had crossed a few controls.
 #   * `gpui/src/platform.rs`, `gpui/src/window.rs` and
 #     `gpui_linux/src/linux/x11/window.rs` — `WindowOptions::client_inset`,
 #     the inset a client-decorated window will set. X11 creates the window

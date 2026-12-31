@@ -142,6 +142,8 @@ pub struct WaylandWindowState {
     // RULOGMAN PATCH: the region `set_input_region` last sent, `None` for the
     // whole surface.
     input_region: Option<Vec<Bounds<i32>>>,
+    // RULOGMAN PATCH: the opaque region last sent, see `update_opaque_region`.
+    opaque_region: Vec<Bounds<i32>>,
     accesskit_adapter: Option<accesskit_unix::Adapter>,
 }
 
@@ -644,8 +646,63 @@ impl WaylandWindowState {
             client_inset: None,
             // RULOGMAN PATCH: see `set_input_region`.
             input_region: None,
+            // RULOGMAN PATCH: see `update_opaque_region`.
+            opaque_region: Vec::new(),
             accesskit_adapter: None,
         })
+    }
+
+    /// RULOGMAN PATCH: promises the compositor that part of the surface has no
+    /// transparent pixels, so it can skip whatever is behind that part.
+    ///
+    /// Upstream makes the promise under server-side decorations alone, because
+    /// rounded corners are awkward to describe in rectangles. Without it every
+    /// step of dragging a client-decorated window blends the whole of it over
+    /// everything underneath, which a small GPU cannot keep up with.
+    ///
+    /// Called right before a frame is presented, so that the region is committed
+    /// with the buffer it describes: one that arrived ahead of a smaller buffer
+    /// would call its shadow opaque. The new region is sent only when it changed.
+    fn update_opaque_region(&mut self) {
+        let opaque = self.background_appearance == WindowBackgroundAppearance::Opaque
+            && self.surface_state.toplevel().is_some();
+        let region = if opaque {
+            let visible = inset_by_tiling(
+                self.bounds.map_origin(|_| px(0.0)),
+                self.inset(),
+                self.tiling,
+            );
+            opaque_rects(
+                visible.map(|v| f32::from(v) as i32),
+                self.decorations,
+                self.tiling,
+            )
+        } else {
+            Vec::new()
+        };
+        if self.opaque_region == region {
+            return;
+        }
+
+        if region.is_empty() {
+            self.surface.set_opaque_region(None);
+        } else {
+            let wl_region = self
+                .globals
+                .compositor
+                .create_region(&self.globals.qh, ());
+            for rect in &region {
+                wl_region.add(
+                    rect.origin.x,
+                    rect.origin.y,
+                    rect.size.width,
+                    rect.size.height,
+                );
+            }
+            self.surface.set_opaque_region(Some(&wl_region));
+            wl_region.destroy();
+        }
+        self.opaque_region = region;
     }
 
     pub fn is_transparent(&self) -> bool {
@@ -716,6 +773,97 @@ impl PresentationState {
             Self::Unpresented | Self::RetryBeforeFirstPresent => Self::RetryBeforeFirstPresent,
             Self::Presented | Self::RetryAfterPresent => Self::RetryAfterPresent,
         }
+    }
+}
+
+// RULOGMAN PATCH: what `update_opaque_region` promises.
+#[cfg(test)]
+mod opaque_region_tests {
+    use super::{Bounds, Point, Size, Tiling, WindowDecorations, opaque_rects};
+
+    fn visible() -> Bounds<i32> {
+        Bounds {
+            origin: Point { x: 36, y: 36 },
+            size: Size {
+                width: 400,
+                height: 300,
+            },
+        }
+    }
+
+    fn covered(rects: &[Bounds<i32>], x: i32, y: i32) -> bool {
+        rects.iter().any(|rect| {
+            (rect.origin.x..rect.origin.x + rect.size.width).contains(&x)
+                && (rect.origin.y..rect.origin.y + rect.size.height).contains(&y)
+        })
+    }
+
+    #[test]
+    fn a_floating_window_leaves_out_its_shadow_outline_and_corners() {
+        let rects = opaque_rects(visible(), WindowDecorations::Client, Tiling::default());
+        for (x, y) in [(236, 186), (37, 186), (434, 186), (236, 37), (236, 334)] {
+            assert!(covered(&rects, x, y), "{x},{y} is opaque");
+        }
+        for (x, y) in [
+            // The shadow and the outline.
+            (20, 186),
+            (36, 186),
+            (435, 186),
+            (236, 36),
+            (236, 335),
+            // The four rounded corners.
+            (38, 38),
+            (433, 38),
+            (38, 333),
+            (433, 333),
+        ] {
+            assert!(!covered(&rects, x, y), "{x},{y} may be translucent");
+        }
+    }
+
+    #[test]
+    fn windows_without_a_frame_of_their_own_are_opaque_throughout() {
+        let tiled = Tiling {
+            top: true,
+            left: true,
+            right: true,
+            bottom: true,
+        };
+        for (decorations, tiling) in [
+            (WindowDecorations::Server, Tiling::default()),
+            (WindowDecorations::Client, tiled),
+        ] {
+            assert_eq!(
+                opaque_rects(visible(), decorations, tiling),
+                vec![visible()]
+            );
+        }
+    }
+
+    #[test]
+    fn a_window_snapped_to_one_side_keeps_only_its_free_corners_out() {
+        let left = Tiling {
+            top: true,
+            left: true,
+            bottom: true,
+            right: false,
+        };
+        let rects = opaque_rects(visible(), WindowDecorations::Client, left);
+        assert!(covered(&rects, 36, 36));
+        assert!(covered(&rects, 434, 36));
+        assert!(!covered(&rects, 435, 186));
+    }
+
+    #[test]
+    fn a_window_too_small_for_its_corners_promises_nothing_outside_it() {
+        let tiny = Bounds {
+            origin: Point { x: 0, y: 0 },
+            size: Size {
+                width: 10,
+                height: 10,
+            },
+        };
+        assert!(opaque_rects(tiny, WindowDecorations::Client, Tiling::default()).is_empty());
     }
 }
 
@@ -2016,6 +2164,8 @@ impl PlatformWindow for WaylandWindow {
     fn draw(&self, scene: &Scene) {
         let mut state = self.borrow_mut();
         let state = &mut *state;
+        // RULOGMAN PATCH: see `update_opaque_region`.
+        state.update_opaque_region();
         let Some(renderer) = &mut state.renderer else {
             return;
         };
@@ -2310,32 +2460,8 @@ fn update_window(mut state: RefMut<WaylandWindowState>) {
     if let Some(renderer) = &mut state.renderer {
         renderer.update_transparency(!opaque);
     }
-    let opaque_area = state.window_bounds.map(|v| f32::from(v) as i32);
-    opaque_area.inset(f32::from(state.inset()) as i32);
-
-    let region = state
-        .globals
-        .compositor
-        .create_region(&state.globals.qh, ());
-    region.add(
-        opaque_area.origin.x,
-        opaque_area.origin.y,
-        opaque_area.size.width,
-        opaque_area.size.height,
-    );
-
-    // Note that rounded corners make this rectangle API hard to work with.
-    // As this is common when using CSD, let's just disable this API.
-    if state.background_appearance == WindowBackgroundAppearance::Opaque
-        && state.decorations == WindowDecorations::Server
-    {
-        // Promise the compositor that this region of the window surface
-        // contains no transparent pixels. This allows the compositor to skip
-        // updating whatever is behind the surface for better performance.
-        state.surface.set_opaque_region(Some(&region));
-    } else {
-        state.surface.set_opaque_region(None);
-    }
+    // RULOGMAN PATCH: the opaque region follows with the next frame, which every
+    // caller asks for; see `update_opaque_region`.
 
     if let Some(ref blur_manager) = state.globals.blur_manager {
         if state.background_appearance == WindowBackgroundAppearance::Blurred {
@@ -2352,8 +2478,7 @@ fn update_window(mut state: RefMut<WaylandWindowState>) {
             }
         }
     }
-
-    region.destroy();
+    // RULOGMAN PATCH: no opaque region made here to destroy, see above.
 }
 
 pub(crate) trait WindowDecorationsExt {
@@ -2412,6 +2537,62 @@ fn compute_outer_size(
 
         new_size
     })
+}
+
+/// RULOGMAN PATCH: the opaque part of a window whose visible part is `visible`,
+/// both in surface coordinates.
+///
+/// Under client-side decorations an edge that is not tiled gives up the pixel
+/// its outline is drawn on, which a theme may make translucent, and a corner
+/// between two such edges gives up a square with room for any rounding in use.
+fn opaque_rects(
+    visible: Bounds<i32>,
+    decorations: WindowDecorations,
+    tiling: Tiling,
+) -> Vec<Bounds<i32>> {
+    const OUTLINE: i32 = 1;
+    const CORNER: i32 = 16;
+
+    let (left, top) = (visible.origin.x, visible.origin.y);
+    let (right, bottom) = (left + visible.size.width, top + visible.size.height);
+    let rects = match decorations {
+        WindowDecorations::Server => vec![(left, top, right, bottom)],
+        WindowDecorations::Client => {
+            let edge = |tiled: bool| if tiled { 0 } else { OUTLINE };
+            let (left, top) = (left + edge(tiling.left), top + edge(tiling.top));
+            let (right, bottom) = (right - edge(tiling.right), bottom - edge(tiling.bottom));
+            let corner = |rounded: bool| if rounded { CORNER } else { 0 };
+            vec![
+                // Everything between the rows the corners are in, and everything
+                // between their columns.
+                (
+                    left,
+                    top + corner(!tiling.top && !(tiling.left && tiling.right)),
+                    right,
+                    bottom - corner(!tiling.bottom && !(tiling.left && tiling.right)),
+                ),
+                (
+                    left + corner(!tiling.left && !(tiling.top && tiling.bottom)),
+                    top,
+                    right - corner(!tiling.right && !(tiling.top && tiling.bottom)),
+                    bottom,
+                ),
+            ]
+        }
+    };
+    let mut rects: Vec<_> = rects
+        .into_iter()
+        .filter(|(left, top, right, bottom)| right > left && bottom > top)
+        .map(|(left, top, right, bottom)| Bounds {
+            origin: Point { x: left, y: top },
+            size: Size {
+                width: right - left,
+                height: bottom - top,
+            },
+        })
+        .collect();
+    rects.dedup();
+    rects
 }
 
 fn inset_by_tiling(mut bounds: Bounds<Pixels>, inset: Pixels, tiling: Tiling) -> Bounds<Pixels> {

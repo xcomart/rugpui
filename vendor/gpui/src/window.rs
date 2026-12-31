@@ -1948,9 +1948,15 @@ impl Window {
                 // Keep presenting if input was recently arriving at a high rate (>= 60fps).
                 // Once high-rate input is detected, we sustain presentation for 1 second
                 // to prevent display underclocking during active input.
+                //
+                // RULOGMAN PATCH: not on Linux, where the displays this is for are not a
+                // concern and the GPU may be: moving the pointer across a few buttons
+                // rendered the same frame over and over for the next second.
+                let sustains_presentation =
+                    cfg!(not(any(target_os = "linux", target_os = "freebsd")));
                 let needs_present = request_frame_options.require_presentation
                     || needs_present.get()
-                    || input_rate_tracker.borrow_mut().is_high_rate();
+                    || (sustains_presentation && input_rate_tracker.borrow_mut().is_high_rate());
 
                 let should_draw = invalidator.is_dirty() || force_render;
                 if should_draw {
@@ -2035,7 +2041,8 @@ impl Window {
             let mut cx = cx.to_async();
             move || {
                 handle
-                    .update(&mut cx, |_, window, cx| window.bounds_changed(cx))
+                    // RULOGMAN PATCH: see `Window::moved`.
+                    .update(&mut cx, |_, window, cx| window.moved(cx))
                     .log_err();
             }
         }));
@@ -2890,6 +2897,24 @@ impl Window {
 
         self.refresh();
 
+        self.bounds_observers
+            .clone()
+            .retain(&(), |callback| callback(self, cx));
+    }
+
+    /// RULOGMAN PATCH: the window is somewhere else and otherwise the same.
+    ///
+    /// Nothing drawn depends on where the window is, and platforms report every
+    /// step of a drag, so observers hear of the move without the whole window
+    /// being laid out and painted again for each one.
+    fn moved(&mut self, cx: &mut App) {
+        if self.scale_factor != self.platform_window.scale_factor()
+            || self.viewport_size != self.platform_window.content_size()
+        {
+            self.bounds_changed(cx);
+            return;
+        }
+        self.mouse_position = self.platform_window.mouse_position();
         self.bounds_observers
             .clone()
             .retain(&(), |callback| callback(self, cx));
@@ -8771,6 +8796,45 @@ mod tests {
                 (scale_factor, expected_bounds, resized_size)
             );
         }
+    }
+
+    // RULOGMAN PATCH: dragging a window must not redraw it at every step.
+    #[gpui::test]
+    fn test_moving_a_window_tells_observers_without_a_redraw(cx: &mut TestAppContext) {
+        struct Counted(Rc<Cell<usize>>);
+        impl Render for Counted {
+            fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+                self.0.set(self.0.get() + 1);
+                div()
+            }
+        }
+
+        let renders = Rc::new(Cell::new(0));
+        let window = cx.add_window(|_, _| Counted(renders.clone()));
+        let test_window = cx.test_window(window.into());
+        let moves = Rc::new(Cell::new(0));
+        window
+            .update(cx, |_, window, cx| {
+                let moves = moves.clone();
+                cx.observe_window_bounds(window, move |_, _, _| moves.set(moves.get() + 1))
+                    .detach();
+            })
+            .unwrap();
+        cx.run_until_parked();
+
+        let drawn = renders.get();
+        for step in 1..=3 {
+            test_window.simulate_move(point(px(10. * step as f32), px(20.)));
+            cx.run_until_parked();
+        }
+        assert_eq!(moves.get(), 3);
+        assert_eq!(renders.get(), drawn);
+
+        // A size that arrives with a move is still a resize.
+        test_window.0.lock().bounds.size.width += px(10.);
+        test_window.simulate_move(point(px(0.), px(0.)));
+        cx.run_until_parked();
+        assert!(renders.get() > drawn);
     }
 
     /// Platforms that stop requesting frames for idle windows (currently web)
