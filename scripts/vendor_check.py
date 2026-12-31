@@ -15,8 +15,9 @@ list. This is the check that keeps it instead.
 What is compared: every crate the `[patch."https://github.com/zed-industries/zed"]`
 table points into `vendor/`, against `crates/<name>` of the Zed monorepo at the
 `rev` the workspace's `gpui` dependency pins. Both are read from the root
-manifest, so a revision bump needs nothing changed here. `vendor/unicode-width`
-comes from crates.io rather than from Zed and is not checked.
+manifest, so a revision bump needs nothing changed here. `vendor/taffy` and
+`vendor/unicode-width` come from crates.io rather than from Zed and are not
+checked.
 
 The rules, per file:
 

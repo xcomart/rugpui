@@ -10,6 +10,7 @@ exclude = [
     "vendor/gpui_linux",
     "vendor/gpui_macos",
     "vendor/gpui_windows",
+    "vendor/taffy",
     "vendor/unicode-width",
 ]
 
@@ -160,6 +161,17 @@ exclude = [
 # `cfg`-directed re-exports — but a consumer still has to name it in its own
 # dependency table at this same revision, because it is what resolves
 # `gpui_linux` and friends.
+#
+# `vendor/taffy` is the layout engine at the version gpui pins, from crates.io,
+# with one patch in `taffy/src/tree/cache.rs`: a node's measurements are kept
+# under every input they depend on. Upstream's nine slots let the two sizes a
+# flex container asks a child for evict each other, so every level of nested
+# columns doubled the work below it, and a settings form took longer to lay out
+# than the rest of its frame (DioxusLabs/taffy#1148, fixed in 0.14 together
+# with changes to the layout itself). The vendored gpui names it by path, which
+# is why there is no `[patch.crates-io]` entry here and none for an application
+# to add. `crates/rugpui/tests/nested_layout.rs` fails without it; drop the
+# directory once gpui moves to a taffy that passes.
 #
 # `vendor/unicode-width` is the odd one out: nothing in this workspace uses it,
 # which is why it is only excluded and not patched here. It narrows the handful

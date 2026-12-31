@@ -56,7 +56,7 @@ graphical session. Windows release builds of the gallery also require the SDK's
 | `crates/rugpui-shell` | Window frame, updater, dialogs, palettes and split panes |
 | `crates/rugpui-gallery` | Runnable examples and screenshot scenes |
 | `docs` | Usage guides and widget documentation |
-| `vendor` | Patched gpui crates and the consumer-only unicode-width patch |
+| `vendor` | Patched gpui crates, their patched layout engine (taffy) and the consumer-only unicode-width patch |
 
 The grid, editor and shell each depend on the widget kit, not on one another.
 Keep application identities, release settings, storage policy and domain data
@@ -119,8 +119,8 @@ python3 scripts/vendor_check.py --upstream ../zed     # or uses a checkout at th
 ```
 
 It needs Python 3.11 and Git, plus network access when it fetches. The flattened
-`Cargo.toml` of each vendored crate is not compared, and neither is
-`vendor/unicode-width`. A follow-on edit away from its patch's main hunk, such as
+`Cargo.toml` of each vendored crate is not compared, and neither are
+`vendor/taffy` and `vendor/unicode-width`. A follow-on edit away from its patch's main hunk, such as
 an import, needs a short marker of its own. The check is not part of CI yet; a
 job could run it as a single step after checkout.
 

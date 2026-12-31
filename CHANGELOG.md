@@ -9,6 +9,15 @@ revision past it.
 
 ## [Unreleased]
 
+### Fixed
+
+- Nested columns no longer multiply the cost of a layout. gpui's layout engine
+  forgot a child's size between the two times a column asks for it, so every
+  level of nesting doubled the work inside: a settings form took longer to lay
+  out than the rest of its frame, on every frame the pointer moved. The engine
+  is now vendored as `vendor/taffy` with that one fix. Consumers: nothing to
+  change, the vendored gpui brings it along.
+
 ## [0.1.20] - 2026-12-17
 
 ### Added
