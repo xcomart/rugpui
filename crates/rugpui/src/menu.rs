@@ -1603,8 +1603,7 @@ mod tests {
 
     use gpui::{
         Context, FocusHandle, KeyBinding, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent,
-        Render, ScrollDelta, ScrollWheelEvent, TestAppContext, TouchPhase, VisualTestContext,
-        actions,
+        Render, ScrollDelta, ScrollEvent, TestAppContext, TouchPhase, VisualTestContext, actions,
     };
 
     use super::*;
@@ -1856,11 +1855,12 @@ mod tests {
     /// Rolls the wheel over `position` by `delta` pixels, negative being the
     /// direction that brings later rows into view.
     fn scroll(cx: &mut VisualTestContext, position: Point<Pixels>, delta: f32) {
-        cx.simulate_event(ScrollWheelEvent {
+        cx.simulate_event(ScrollEvent {
             position,
             delta: ScrollDelta::Pixels(point(px(0.), px(delta))),
             modifiers: Modifiers::none(),
             touch_phase: TouchPhase::Moved,
+            ..Default::default()
         });
         cx.run_until_parked();
     }
@@ -2445,7 +2445,7 @@ mod tests {
         settle(&mut cx);
         let visible = (panel_height(&mut cx) / ROW_HEIGHT) as usize;
         let presses = visible + 3;
-        press(&mut cx, &vec!["down"; presses].join(" "));
+        press(&mut cx, vec!["down"; presses].join(" ").leak());
         settle(&mut cx);
 
         let down = band(&mut cx, DOWN_ARROW_SELECTOR).expect("rows past the bottom");
@@ -2458,7 +2458,7 @@ mod tests {
     }
 
     /// Presses and releases `keys` one after another.
-    fn press(cx: &mut VisualTestContext, keys: &str) {
+    fn press(cx: &mut VisualTestContext, keys: &'static str) {
         for key in keys.split_whitespace() {
             cx.simulate_keystrokes(key);
             cx.simulate_event(gpui::KeyUpEvent {

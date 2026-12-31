@@ -20,14 +20,6 @@ impl RoundedClip {
     }
 }
 
-impl IntoElement for RoundedClip {
-    type Element = Self;
-
-    fn into_element(self) -> Self {
-        self
-    }
-}
-
 impl Element for RoundedClip {
     type RequestLayoutState = ();
     type PrepaintState = Vec<Bounds<Pixels>>;

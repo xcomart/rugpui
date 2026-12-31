@@ -138,7 +138,7 @@ pub fn find(name: &str) -> Option<&'static Shot> {
 /// name so that a run left half-finished says which picture it stopped on.
 pub fn open(shot: &'static Shot, theme_id: &str, cx: &mut App) {
     let title = format!("rugpui shot — {} — {theme_id}", shot.name);
-    cx.open_window(
+    let opening = cx.open_window(
         WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
                 None,
@@ -156,8 +156,8 @@ pub fn open(shot: &'static Shot, theme_id: &str, cx: &mut App) {
             let view = (shot.build)(window, cx);
             cx.new(|_cx| Frame { view })
         },
-    )
-    .expect("failed to open the shot window");
+    );
+    crate::expect_window(opening, cx);
 }
 
 /// The window's root, which holds the view a builder made.

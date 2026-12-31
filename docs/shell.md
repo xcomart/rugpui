@@ -646,7 +646,7 @@ executables are executed directly. Arguments are passed without shell expansion.
 The helper's process tests run on Linux and macOS without AppKit:
 
 ```sh
-rustc --edition=2024 --test vendor/gpui_macos/src/restart.rs -o /tmp/macos-restart-tests
+rustc --edition=2024 --test vendor/gpui_platform_macos/src/restart.rs -o /tmp/macos-restart-tests
 /tmp/macos-restart-tests
 ```
 

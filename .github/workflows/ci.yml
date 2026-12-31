@@ -1,10 +1,10 @@
 # Build, lint and test on every platform the widgets are used on.
 #
-# gpui comes from a pinned revision of Zed's monorepo with four crates patched
-# on top of it under vendor/, so the only network this build needs is crates.io
-# plus that one git fetch. Nothing here talks to a server, boots a JVM or opens
-# a window: the tests run on gpui's headless test platform, which is why one
-# job per operating system is the whole matrix.
+# gpui comes from crates.io at an exact version with four crates patched on top
+# of it under vendor/, so the only network this build needs is crates.io.
+# Nothing here talks to a server, boots a JVM or opens a window: the tests run
+# on gpui's headless test platform, which is why one job per operating system
+# is the whole matrix.
 #
 # `dev` is built as well as `main`: the applications pin a rugpui revision
 # from `dev` long before it reaches `main`, so that is where a revision has to
@@ -34,7 +34,7 @@ env:
   # nobody touched; the `latest stable` job below is where that shows up
   # first, without blocking. Keep it equal to the applications' pin, and bump
   # it deliberately, together with whatever new lints it brings.
-  RUST_TOOLCHAIN: "1.98.0"
+  RUST_TOOLCHAIN: "1.100.0"
 
 jobs:
   check:
@@ -71,7 +71,7 @@ jobs:
         if: runner.os != 'Windows'
         shell: bash
         run: |
-          rustc --edition=2024 --test vendor/gpui_macos/src/restart.rs -o "$RUNNER_TEMP/macos-restart-tests"
+          rustc --edition=2024 --test vendor/gpui_platform_macos/src/restart.rs -o "$RUNNER_TEMP/macos-restart-tests"
           "$RUNNER_TEMP/macos-restart-tests"
 
       # Formatting is platform-independent; checking it once is enough.
@@ -156,11 +156,11 @@ jobs:
   #
   #   - the widget crates, through `[patch."https://github.com/xcomart/rugpui"]`;
   #   - the four vendored gpui crates and `unicode-width`, which the
-  #     applications already reach through `[patch.<zed>]` and
-  #     `[patch.crates-io]` entries of their own. Cargo does not patch a patch,
-  #     so a rugpui-source patch alone would leave those at the old revision;
-  #     instead the same two tables are given again here, and a patch from
-  #     `--config` wins over the manifest's entry for the same crate.
+  #     applications already reach through `[patch.crates-io]` entries of their
+  #     own. Cargo does not patch a patch, so a rugpui-source patch alone would
+  #     leave those at the old revision; instead the same table is given again
+  #     here, and a patch from `--config` wins over the manifest's entry for
+  #     the same crate.
   #
   # `dev` rather than the default branch because that is where an application
   # moves to a new rugpui revision; `main` only ever trails it. `cargo check`
@@ -222,13 +222,11 @@ jobs:
           rugpui-grid = { path = "$lib/crates/rugpui-grid" }
           rugpui-shell = { path = "$lib/crates/rugpui-shell" }
 
-          [patch."https://github.com/zed-industries/zed"]
-          gpui = { path = "$lib/vendor/gpui" }
-          gpui_linux = { path = "$lib/vendor/gpui_linux" }
-          gpui_macos = { path = "$lib/vendor/gpui_macos" }
-          gpui_windows = { path = "$lib/vendor/gpui_windows" }
-
           [patch.crates-io]
+          gpui = { path = "$lib/vendor/gpui" }
+          gpui_platform_linux = { path = "$lib/vendor/gpui_platform_linux" }
+          gpui_platform_macos = { path = "$lib/vendor/gpui_platform_macos" }
+          gpui_platform_windows = { path = "$lib/vendor/gpui_platform_windows" }
           unicode-width = { path = "$lib/vendor/unicode-width" }
           EOF
           cat "$RUNNER_TEMP/rugpui-under-test.toml"
@@ -247,7 +245,7 @@ jobs:
         working-directory: app
         run: |
           specs=()
-          for crate in rugpui rugpui-editor rugpui-grid rugpui-shell gpui gpui_linux gpui_macos gpui_windows; do
+          for crate in rugpui rugpui-editor rugpui-grid rugpui-shell gpui gpui_platform_linux gpui_platform_macos gpui_platform_windows; do
             if grep -A1 -x '\[\[package\]\]' Cargo.lock | grep -qx "name = \"$crate\""; then
               specs+=(-p "$crate")
             fi

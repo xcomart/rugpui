@@ -9,6 +9,7 @@ use gpui::{
     prelude::*, px, svg, transparent_black,
 };
 
+use crate::keys::key_binding;
 use crate::menu::{MenuButton, MenuEntry};
 use crate::scale::{TextSize, scaled};
 use crate::scrollbar::{
@@ -70,12 +71,12 @@ pub fn init(cx: &mut App) {
         KeyBinding::new("home", SelectFirstTab, Some(KEY_CONTEXT)),
         KeyBinding::new("end", SelectLastTab, Some(KEY_CONTEXT)),
         KeyBinding::new("delete", CloseActiveTab, Some(KEY_CONTEXT)),
-        KeyBinding::new(
+        key_binding(
             &format!("{modifier}-shift-pageup"),
             MoveTabLeft,
             Some(KEY_CONTEXT),
         ),
-        KeyBinding::new(
+        key_binding(
             &format!("{modifier}-shift-pagedown"),
             MoveTabRight,
             Some(KEY_CONTEXT),
@@ -1137,7 +1138,7 @@ impl RenderOnce for TabBar {
                         // either: gpui pins the offset to the scrollable range on
                         // the next layout pass, and this writes to the very cell it
                         // pins.
-                        this.on_scroll_wheel(move |event, window, _cx| {
+                        this.on_scroll(move |event, window, _cx| {
                             let delta = event.delta.pixel_delta(line_height);
                             let delta_x = if delta.x.is_zero() { delta.y } else { delta.x };
                             if delta_x.is_zero() {
@@ -1432,7 +1433,7 @@ mod tests {
 
     use gpui::{
         Bounds, Context, DragMoveEvent, Entity, Modifiers, MouseUpEvent, Render, ScrollDelta,
-        ScrollWheelEvent, TestAppContext, TouchPhase, VisualTestContext, WindowControlArea, point,
+        ScrollEvent, TestAppContext, TouchPhase, VisualTestContext, WindowControlArea, point,
     };
 
     use crate::scrollbar::{
@@ -1694,11 +1695,12 @@ mod tests {
     /// settled by the time the wheel arrives.
     fn turn_the_wheel(cx: &mut VisualTestContext, position: Point<Pixels>, delta: ScrollDelta) {
         cx.simulate_mouse_move(position, None, Modifiers::none());
-        cx.simulate_event(ScrollWheelEvent {
+        cx.simulate_event(ScrollEvent {
             position,
             delta,
             modifiers: Modifiers::none(),
             touch_phase: TouchPhase::Moved,
+            ..Default::default()
         });
     }
 

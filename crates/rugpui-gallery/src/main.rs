@@ -22,8 +22,8 @@ use std::borrow::Cow;
 
 use gpui::{
     AnyView, App, AssetSource, Axis, Bounds, Context, Div, DragMoveEvent, Entity, FocusHandle,
-    Hsla, Result, ScrollHandle, SharedString, TitlebarOptions, Window, WindowBounds, WindowOptions,
-    div, prelude::*, px, size,
+    Hsla, Result, ScrollHandle, SharedString, Task, TitlebarOptions, Window, WindowBounds,
+    WindowHandle, WindowOptions, div, prelude::*, px, size,
 };
 use rugpui::{
     Button, ButtonVariant, Checkbox, Collapsible, ColorPicker, DraggedThumb, EditorTheme, Hsv,
@@ -334,16 +334,12 @@ fn main() {
             Some(shot) => shots::open(shot, &args.theme_id, cx),
             None => open_gallery(cx),
         }
-
-        // A shot is captured with `spectacle -a`, which photographs the window
-        // that has the focus, so the new window has to take it.
-        cx.activate(true);
     });
 }
 
 /// Opens the gallery window: every widget in the repository at once.
 fn open_gallery(cx: &mut App) {
-    cx.open_window(
+    let opening = cx.open_window(
         WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
                 None,
@@ -358,8 +354,19 @@ fn open_gallery(cx: &mut App) {
             ..Default::default()
         },
         |window, cx| cx.new(|cx| Gallery::new(window, cx)),
-    )
-    .expect("failed to open the gallery window");
+    );
+    expect_window(opening, cx);
+}
+
+/// Sees a window through to being open, which gpui does in a turn of its own
+/// and gives up on when the task is dropped, and gives it the focus: a shot is
+/// captured with `spectacle -a`, which photographs the window that has it.
+fn expect_window<V: 'static>(opening: Task<gpui::Result<WindowHandle<V>>>, cx: &mut App) {
+    cx.spawn(async move |cx| {
+        opening.await.expect("failed to open the window");
+        cx.update(|cx| cx.activate(true));
+    })
+    .detach();
 }
 
 // --- the view ---------------------------------------------------------------

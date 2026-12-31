@@ -10,14 +10,6 @@ use std::{cell::Cell, panic::Location, rc::Rc};
 /// A leaf with a size of its own, counting how often it is asked for it.
 struct Leaf(Rc<Cell<usize>>);
 
-impl IntoElement for Leaf {
-    type Element = Self;
-
-    fn into_element(self) -> Self {
-        self
-    }
-}
-
 impl Element for Leaf {
     type RequestLayoutState = ();
     type PrepaintState = ();

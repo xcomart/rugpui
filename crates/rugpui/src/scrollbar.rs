@@ -1476,7 +1476,7 @@ mod tests {
         // The layer the bar rides in covers the box, and the wheel still
         // reaches the content under it.
         let before = pane.read_with(&cx, |pane, _| pane.scroll.offset().y);
-        cx.simulate_event(gpui::ScrollWheelEvent {
+        cx.simulate_event(gpui::ScrollEvent {
             position: rows.center(),
             delta: gpui::ScrollDelta::Pixels(point(px(0.), px(-40.))),
             ..Default::default()

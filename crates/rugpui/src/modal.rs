@@ -1178,7 +1178,7 @@ mod tests {
                         .on_mouse_down(gpui::MouseButton::Left, move |_, _, _| {
                             presses.set(presses.get() + 1);
                         })
-                        .on_scroll_wheel(move |_, _, _| wheels.set(wheels.get() + 1)),
+                        .on_scroll(move |_, _, _| wheels.set(wheels.get() + 1)),
                 )
                 .child(modal("blocking", "Dialog", px(200.), div().h(px(40.)), {
                     move |_, _| dismissed.set(dismissed.get() + 1)
@@ -1210,7 +1210,7 @@ mod tests {
         // A corner of the window: backdrop, well clear of the panel.
         let corner = gpui::point(px(10.), px(10.));
         cx.simulate_click(corner, gpui::Modifiers::none());
-        cx.simulate_event(gpui::ScrollWheelEvent {
+        cx.simulate_event(gpui::ScrollEvent {
             position: corner,
             delta: gpui::ScrollDelta::Lines(gpui::point(0., 3.)),
             ..Default::default()
@@ -1592,7 +1592,7 @@ mod tests {
         );
 
         for _ in 0..40 {
-            cx.simulate_event(gpui::ScrollWheelEvent {
+            cx.simulate_event(gpui::ScrollEvent {
                 position: body.center(),
                 delta: gpui::ScrollDelta::Pixels(gpui::point(px(0.), px(-100.))),
                 ..Default::default()

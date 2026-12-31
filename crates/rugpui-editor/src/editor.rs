@@ -69,13 +69,13 @@ use std::rc::Rc;
 use gpui::{
     App, Bounds, ClipboardItem, Context, DragMoveEvent, Entity, EntityId, EntityInputHandler,
     EventEmitter, FocusHandle, Focusable, Font, KeyBinding, MouseButton, MouseDownEvent,
-    MouseMoveEvent, MouseUpEvent, Pixels, Point, ScrollWheelEvent, SharedString, UTF16Selection,
-    Window, actions, div, point, prelude::*, px,
+    MouseMoveEvent, MouseUpEvent, Pixels, Point, ScrollEvent, SharedString, UTF16Selection, Window,
+    actions, div, point, prelude::*, px,
 };
 use rugpui::scrollbar::{
     DraggedThumb, Scrollbar, ScrollbarAxis, ScrollbarState, hide_later, hide_now,
 };
-use rugpui::{Checkbox, EditorTheme, InputMenuLabels, TextInput, editor_theme, theme};
+use rugpui::{Checkbox, EditorTheme, InputMenuLabels, TextInput, editor_theme, key_binding, theme};
 
 use crate::buffer::Buffer;
 use crate::element::{DrawnLine, EditorElement};
@@ -511,8 +511,8 @@ pub fn init(cx: &mut App) {
         // popup was open over the buffer.
         KeyBinding::new("shift-backspace", Backspace, editor),
         KeyBinding::new("delete", Delete, editor),
-        KeyBinding::new(&format!("{word}-backspace"), DeleteWordLeft, editor),
-        KeyBinding::new(&format!("{word}-delete"), DeleteWordRight, editor),
+        key_binding(&format!("{word}-backspace"), DeleteWordLeft, editor),
+        key_binding(&format!("{word}-delete"), DeleteWordRight, editor),
         KeyBinding::new("left", Left, editor),
         KeyBinding::new("right", Right, editor),
         KeyBinding::new("up", Up, editor),
@@ -521,22 +521,22 @@ pub fn init(cx: &mut App) {
         KeyBinding::new("shift-right", SelectRight, editor),
         KeyBinding::new("shift-up", SelectUp, editor),
         KeyBinding::new("shift-down", SelectDown, editor),
-        KeyBinding::new(&format!("{word}-left"), WordLeft, editor),
-        KeyBinding::new(&format!("{word}-right"), WordRight, editor),
-        KeyBinding::new(&format!("{word}-shift-left"), SelectWordLeft, editor),
-        KeyBinding::new(&format!("{word}-shift-right"), SelectWordRight, editor),
+        key_binding(&format!("{word}-left"), WordLeft, editor),
+        key_binding(&format!("{word}-right"), WordRight, editor),
+        key_binding(&format!("{word}-shift-left"), SelectWordLeft, editor),
+        key_binding(&format!("{word}-shift-right"), SelectWordRight, editor),
         KeyBinding::new("home", LineStart, editor),
         KeyBinding::new("end", LineEnd, editor),
         KeyBinding::new("shift-home", SelectLineStart, editor),
         KeyBinding::new("shift-end", SelectLineEnd, editor),
-        KeyBinding::new(&format!("{modifier}-home"), DocumentStart, editor),
-        KeyBinding::new(&format!("{modifier}-end"), DocumentEnd, editor),
-        KeyBinding::new(
+        key_binding(&format!("{modifier}-home"), DocumentStart, editor),
+        key_binding(&format!("{modifier}-end"), DocumentEnd, editor),
+        key_binding(
             &format!("{modifier}-shift-home"),
             SelectDocumentStart,
             editor,
         ),
-        KeyBinding::new(&format!("{modifier}-shift-end"), SelectDocumentEnd, editor),
+        key_binding(&format!("{modifier}-shift-end"), SelectDocumentEnd, editor),
         KeyBinding::new("pageup", PageUp, editor),
         KeyBinding::new("pagedown", PageDown, editor),
         KeyBinding::new("shift-pageup", SelectPageUp, editor),
@@ -544,30 +544,30 @@ pub fn init(cx: &mut App) {
         KeyBinding::new("enter", Newline, editor),
         KeyBinding::new("tab", Indent, editor),
         KeyBinding::new("shift-tab", Outdent, editor),
-        KeyBinding::new(&format!("{modifier}-/"), ToggleComment, editor),
-        KeyBinding::new(&format!("{modifier}-a"), SelectAll, editor),
-        KeyBinding::new(&format!("{modifier}-c"), Copy, editor),
-        KeyBinding::new(&format!("{modifier}-x"), Cut, editor),
-        KeyBinding::new(&format!("{modifier}-v"), Paste, editor),
-        KeyBinding::new(&format!("{modifier}-z"), Undo, editor),
-        KeyBinding::new(&format!("{modifier}-shift-z"), Redo, editor),
-        KeyBinding::new(&format!("{modifier}-y"), Redo, editor),
-        KeyBinding::new(&format!("{modifier}-enter"), RunStatement, editor),
-        KeyBinding::new(&format!("{modifier}-shift-enter"), RunAll, editor),
-        KeyBinding::new(&format!("{modifier}-alt-enter"), RunSelection, editor),
+        key_binding(&format!("{modifier}-/"), ToggleComment, editor),
+        key_binding(&format!("{modifier}-a"), SelectAll, editor),
+        key_binding(&format!("{modifier}-c"), Copy, editor),
+        key_binding(&format!("{modifier}-x"), Cut, editor),
+        key_binding(&format!("{modifier}-v"), Paste, editor),
+        key_binding(&format!("{modifier}-z"), Undo, editor),
+        key_binding(&format!("{modifier}-shift-z"), Redo, editor),
+        key_binding(&format!("{modifier}-y"), Redo, editor),
+        key_binding(&format!("{modifier}-enter"), RunStatement, editor),
+        key_binding(&format!("{modifier}-shift-enter"), RunAll, editor),
+        key_binding(&format!("{modifier}-alt-enter"), RunSelection, editor),
         // The find bar is opened from the buffer and driven from inside
         // itself, so these two are bound in both contexts.
-        KeyBinding::new(&format!("{modifier}-f"), Find, editor),
-        KeyBinding::new(&format!("{modifier}-h"), Replace, editor),
-        KeyBinding::new(&format!("{modifier}-f"), Find, find),
-        KeyBinding::new(&format!("{modifier}-h"), Replace, find),
+        key_binding(&format!("{modifier}-f"), Find, editor),
+        key_binding(&format!("{modifier}-h"), Replace, editor),
+        key_binding(&format!("{modifier}-f"), Find, find),
+        key_binding(&format!("{modifier}-h"), Replace, find),
         KeyBinding::new("f3", FindNext, editor),
         KeyBinding::new("shift-f3", FindPrev, editor),
         KeyBinding::new("f3", FindNext, find),
         KeyBinding::new("shift-f3", FindPrev, find),
         KeyBinding::new("escape", CloseFind, find),
         KeyBinding::new("escape", CloseFind, editor),
-        KeyBinding::new(&format!("{modifier}-alt-enter"), ReplaceAll, find),
+        key_binding(&format!("{modifier}-alt-enter"), ReplaceAll, find),
     ];
 
     if cfg!(target_os = "macos") {
@@ -2472,12 +2472,7 @@ impl EditorView {
         self.is_selecting = false;
     }
 
-    fn on_scroll_wheel(
-        &mut self,
-        event: &ScrollWheelEvent,
-        _: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    fn on_scroll(&mut self, event: &ScrollEvent, _: &mut Window, cx: &mut Context<Self>) {
         let delta = event.delta.pixel_delta(self.layout.line_height);
         let before = self.scroll;
         self.scroll_by(point(-delta.x, -delta.y));
@@ -2969,7 +2964,7 @@ impl Render for EditorView {
             })
             .on_mouse_down(MouseButton::Left, cx.listener(Self::on_mouse_down))
             .on_mouse_down(MouseButton::Right, cx.listener(Self::on_right_mouse_down))
-            .on_scroll_wheel(cx.listener(Self::on_scroll_wheel))
+            .on_scroll(cx.listener(Self::on_scroll))
             .on_drag_move::<DraggedThumb>(cx.listener(
                 |editor, event: &DragMoveEvent<DraggedThumb>, _window, cx| {
                     editor.on_thumb_drag(event, cx);

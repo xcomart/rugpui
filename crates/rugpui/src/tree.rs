@@ -1079,7 +1079,7 @@ impl<S: TreeSource> TreeView<S> {
             .on_click(cx.listener(move |tree, event: &ClickEvent, window, cx| {
                 tree.focus_handle.focus(window, cx);
                 let modifiers = event.modifiers();
-                if tree.multi && (modifiers.secondary() || modifiers.shift) {
+                if tree.multi && (modifiers.secondary(cx) || modifiers.shift) {
                     // Adding to the selection is not opening anything, so a
                     // double click with a modifier held stays a selection.
                     if modifiers.shift {
@@ -2035,7 +2035,7 @@ mod tests {
     #[gpui::test]
     fn a_secondary_click_adds_and_removes_rows(cx: &mut TestAppContext) {
         let (tree, mut cx) = open_multi(cx);
-        let secondary = Modifiers::secondary_key();
+        let secondary = cx.update(|_, cx| Modifiers::secondary_key(cx));
 
         click(&mut cx, row(1), 1);
         click_with(&mut cx, row(3), secondary);
@@ -2111,10 +2111,11 @@ mod tests {
     #[gpui::test]
     fn closing_a_node_drops_the_rows_it_hid_from_the_selection(cx: &mut TestAppContext) {
         let (tree, mut cx) = open_multi(cx);
+        let secondary = cx.update(|_, cx| Modifiers::secondary_key(cx));
         click(&mut cx, row(3), 1);
-        click_with(&mut cx, row(2), Modifiers::secondary_key());
-        click_with(&mut cx, row(3), Modifiers::secondary_key());
-        click_with(&mut cx, row(3), Modifiers::secondary_key());
+        click_with(&mut cx, row(2), secondary);
+        click_with(&mut cx, row(3), secondary);
+        click_with(&mut cx, row(3), secondary);
         assert_eq!(tree.selection(&mut cx), vec!["a2", "b"]);
 
         cx.update(|_, cx| tree.tree.update(cx, |tree, cx| tree.collapse(&"a", cx)));
@@ -2127,8 +2128,9 @@ mod tests {
     #[gpui::test]
     fn a_single_selection_tree_ignores_the_modifiers(cx: &mut TestAppContext) {
         let (tree, mut cx) = open(three_deep(), cx);
+        let secondary = cx.update(|_, cx| Modifiers::secondary_key(cx));
         click(&mut cx, row(0), 1);
-        click_with(&mut cx, row(1), Modifiers::secondary_key());
+        click_with(&mut cx, row(1), secondary);
         assert_eq!(tree.selection(&mut cx), vec!["b"]);
         click_with(&mut cx, row(0), Modifiers::shift());
         assert_eq!(tree.selection(&mut cx), vec!["a"]);

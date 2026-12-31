@@ -56,7 +56,7 @@ graphical session. Windows release builds of the gallery also require the SDK's
 | `crates/rugpui-shell` | Window frame, updater, dialogs, palettes and split panes |
 | `crates/rugpui-gallery` | Runnable examples and screenshot scenes |
 | `docs` | Usage guides and widget documentation |
-| `vendor` | Patched gpui crates, their patched layout engine (taffy) and the consumer-only unicode-width patch |
+| `vendor` | Patched gpui crates and the consumer-only unicode-width patch |
 
 The grid, editor and shell each depend on the widget kit, not on one another.
 Keep application identities, release settings, storage policy and domain data
@@ -109,18 +109,18 @@ revision update must account for all carried patches and platform siblings.
 Check the relevant platform; Linux tests do not validate Windows or macOS code.
 
 After any change under `vendor/` or to the patch list, run the vendor check. It
-diffs each patched crate against upstream Zed at the revision the root manifest
+diffs each patched crate against upstream gpui at the version the root manifest
 pins, and fails on a changed hunk without a `RULOGMAN PATCH` marker on or next to
 it, or on a patched file the patch list in `Cargo.toml` does not name:
 
 ```sh
 python3 scripts/vendor_check.py                       # fetches upstream (sparse, shallow)
-python3 scripts/vendor_check.py --upstream ../zed     # or uses a checkout at that revision
+python3 scripts/vendor_check.py --upstream ../gpui    # or uses a checkout at that version
 ```
 
-It needs Python 3.11 and Git, plus network access when it fetches. The flattened
-`Cargo.toml` of each vendored crate is not compared, and neither are
-`vendor/taffy` and `vendor/unicode-width`. A follow-on edit away from its patch's main hunk, such as
+It needs Python 3.11 and Git, plus network access when it fetches. The trimmed
+`Cargo.toml` of each vendored crate is not compared, and neither is
+`vendor/unicode-width`. A follow-on edit away from its patch's main hunk, such as
 an import, needs a short marker of its own. The check is not part of CI yet; a
 job could run it as a single step after checkout.
 
@@ -130,8 +130,8 @@ consumer is rulogman, so changes there need validation through rulogman too.
 For a shared API or behavior change, test affected consumers before they adopt
 the new revision. Put sibling checkouts next to each other and add the following
 tables to each consumer's uncommitted `.cargo/config.toml`, merging with any
-existing configuration. The vendored gpui crates go under the Zed source rather
-than the rugpui one: the consumer already patches them to rugpui's Git source,
+existing configuration. The vendored gpui crates go under crates.io rather than
+the rugpui source: the consumer already patches them to rugpui's Git source,
 and Cargo does not patch a patch, so an entry under the rugpui table would be
 reported unused and leave them at the pinned revision. The same CI job does the
 same thing.
@@ -143,18 +143,17 @@ rugpui-grid = { path = "../rugpui/crates/rugpui-grid" }
 rugpui-editor = { path = "../rugpui/crates/rugpui-editor" }
 rugpui-shell = { path = "../rugpui/crates/rugpui-shell" }
 
-[patch."https://github.com/zed-industries/zed"]
+[patch.crates-io]
 gpui = { path = "../rugpui/vendor/gpui" }
-gpui_linux = { path = "../rugpui/vendor/gpui_linux" }
-gpui_macos = { path = "../rugpui/vendor/gpui_macos" }
-gpui_windows = { path = "../rugpui/vendor/gpui_windows" }
+gpui_platform_linux = { path = "../rugpui/vendor/gpui_platform_linux" }
+gpui_platform_macos = { path = "../rugpui/vendor/gpui_platform_macos" }
+gpui_platform_windows = { path = "../rugpui/vendor/gpui_platform_windows" }
 ```
 
-For rulogman, omit the unused `rugpui-grid` entry and override its additional
-patch, which it takes from crates.io's source, in a third table:
+For rulogman, omit the unused `rugpui-grid` entry and add its additional patch
+to the second table:
 
 ```toml
-[patch.crates-io]
 unicode-width = { path = "../rugpui/vendor/unicode-width" }
 ```
 

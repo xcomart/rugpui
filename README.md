@@ -4,7 +4,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Platforms](https://img.shields.io/badge/platforms-Linux%20%7C%20macOS%20%7C%20Windows-555.svg)](#)
 [![Rust 2024](https://img.shields.io/badge/rust-2024%20edition-orange.svg)](Cargo.toml)
-[![gpui](https://img.shields.io/badge/gpui-zed%4056934ec-8A2BE2.svg)](https://github.com/zed-industries/zed/tree/56934ec0560bce8929025497411de7f5322fb6ca)
+[![gpui](https://img.shields.io/badge/gpui-0.3.0-8A2BE2.svg)](https://crates.io/crates/gpui/0.3.0)
 
 A gpui widget kit, and the two larger widgets built on it: a virtualized data
 grid and a code editor. Extracted from three desktop applications that had been
@@ -87,8 +87,8 @@ depends on another. `rugpui-gallery` is not a library and nothing depends on it.
 ## Using it
 
 Take all four from git at one revision, and — this is the part that is easy to
-get wrong — point your own `[patch."https://github.com/zed-industries/zed"]`
-table at *this* repository at that same revision:
+get wrong — point your own `[patch.crates-io]` table at *this* repository at
+that same revision:
 
 ```toml
 [workspace.dependencies]
@@ -97,27 +97,27 @@ rugpui-grid = { git = "https://github.com/xcomart/rugpui", rev = "<sha>" }
 rugpui-editor = { git = "https://github.com/xcomart/rugpui", rev = "<sha>" }
 rugpui-shell = { git = "https://github.com/xcomart/rugpui", rev = "<sha>" }
 
-# The gpui these widgets are written against, named by revision because a git
-# dependency is identified by URL *and* revision.
-gpui = { git = "https://github.com/zed-industries/zed", rev = "56934ec0560bce8929025497411de7f5322fb6ca" }
-gpui_platform = { git = "https://github.com/zed-industries/zed", rev = "56934ec0560bce8929025497411de7f5322fb6ca", features = [
+# The gpui these widgets are written against, at the exact version the patched
+# crates below are made from.
+gpui = "=0.3.0"
+gpui_platform = { version = "=0.3.0", features = [
     "font-kit",
     "wayland",
     "x11",
 ] }
 
-[patch."https://github.com/zed-industries/zed"]
+[patch.crates-io]
 gpui = { git = "https://github.com/xcomart/rugpui", rev = "<sha>" }
-gpui_linux = { git = "https://github.com/xcomart/rugpui", rev = "<sha>" }
-gpui_macos = { git = "https://github.com/xcomart/rugpui", rev = "<sha>" }
-gpui_windows = { git = "https://github.com/xcomart/rugpui", rev = "<sha>" }
+gpui_platform_linux = { git = "https://github.com/xcomart/rugpui", rev = "<sha>" }
+gpui_platform_macos = { git = "https://github.com/xcomart/rugpui", rev = "<sha>" }
+gpui_platform_windows = { git = "https://github.com/xcomart/rugpui", rev = "<sha>" }
 ```
 
-The patch table is not optional. Without it your workspace resolves gpui from
-Zed's monorepo while `rugpui` resolves it from the patched copy, and two gpui
-crates end up in one binary: the `Global`s the widgets install would be invisible
-to the application, and nothing would draw. Keep the `rev` of the patch table and
-of the `rugpui` dependencies the same, for the same reason.
+The patch table is not optional. Cargo ignores the patch table of a dependency,
+so without your own the widgets are built against the published gpui, which has
+none of what they call and does not compile. Keep the `rev` of the patch table
+and of the `rugpui` dependencies the same: a git dependency is identified by URL
+*and* revision, and two of them are two copies.
 
 Then, once during start-up:
 
@@ -298,11 +298,10 @@ settings form; the settings type and its globals; your own icons; and the
 
 ## The vendored gpui
 
-`vendor/` holds four crates of Zed's monorepo at revision
-`56934ec0560bce8929025497411de7f5322fb6ca`, each the upstream directory with its
-manifest flattened and every change to the code marked `RULOGMAN PATCH` — so
-diffing a vendored crate against upstream at that revision shows the whole of
-what we carry. They are patched back over the git source by the root manifest's
+`vendor/` holds four crates of gpui 0.3.0, each the published crate with its
+manifest trimmed and every change to the code marked `RULOGMAN PATCH` — so
+diffing a vendored crate against upstream at that version shows the whole of
+what we carry. They are patched back over crates.io by the root manifest's
 patch table, and they exist because gpui has no answer of its own for things
 like these: moving an open window between the platform's caption and the
 application's own (`set_titlebar_transparent`), X11's `is_transparent`
@@ -316,12 +315,6 @@ order native scrolling and wheel handlers run in, and what a frame and a window
 drag cost under client-side decorations. The root [`Cargo.toml`](Cargo.toml)
 tells the whole story, hunk by hunk.
 
-`vendor/taffy` is gpui's layout engine, from crates.io at the version gpui pins,
-with one patch: its measure cache no longer evicts what the next question asks
-for, which made every level of nested columns double the cost of laying out what
-is inside. The vendored gpui names it by path, so a consumer gets it with gpui
-and needs no patch entry for it.
-
 `vendor/unicode-width` is there for a different reason: nothing in this
 workspace uses it, and it is neither patched nor built here. It narrows the
 ranges where Unicode 16 and the terminals disagree about a symbol's width, and
@@ -330,17 +323,17 @@ it lives here so an application that needs it can take it through
 a vendored tree of its own.
 
 All four entries of the patch table are live here. Three of them —
-`gpui_linux`, `gpui_macos` and `gpui_windows` — are reached only through
-`gpui_platform`, which no widget names and only an application does: in this
+`gpui_platform_linux`, `gpui_platform_macos` and `gpui_platform_windows` — are
+reached only through `gpui_platform`, which no widget names and only an application does: in this
 workspace that application is [`rugpui-gallery`](crates/rugpui-gallery), and
 before it existed the three printed `patch ... was not used in the crate graph`
 on every build. A consumer that copies the table and names `gpui_platform` in
 its own manifest is in the same position.
 
-Moving the revision forward means re-flattening the manifests and replaying the
-marked hunks. Delete a hunk, and then the vendored crate once it holds none,
+Moving the version forward means taking the published crates again and replaying
+the marked hunks. Delete a hunk, and then the vendored crate once it holds none,
 whenever upstream grows its own answer. `scripts/vendor_check.py` diffs
-`vendor/` against upstream at the pinned revision and fails on any change
+`vendor/` against upstream at the pinned version and fails on any change
 without a `RULOGMAN PATCH` marker; see the [contribution
 guide](CONTRIBUTING.md#vendored-code-and-consumer-checks).
 

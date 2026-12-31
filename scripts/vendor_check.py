@@ -1,34 +1,33 @@
 #!/usr/bin/env python3
-"""Check that everything `vendor/` carries over upstream Zed is a marked patch.
+"""Check that everything `vendor/` carries over upstream gpui is a marked patch.
 
-    scripts/vendor_check.py                       # fetch upstream at the pinned revision
-    scripts/vendor_check.py --upstream ~/src/zed  # diff against a checkout already there
+    scripts/vendor_check.py                        # fetch upstream at the pinned version
+    scripts/vendor_check.py --upstream ~/src/gpui  # diff against a checkout already there
     scripts/vendor_check.py --keep                # keep the fetched tree and say where
 
 Why this exists: the root `Cargo.toml` promises that diffing a vendored crate
-against upstream at the pinned revision shows the whole of what we carry, with
+against upstream at the pinned version shows the whole of what we carry, with
 every change marked `RULOGMAN PATCH` and every patched file named in the patch
 list beside the `[patch]` table. Nothing kept that promise but care, and care
-had already let a patched file (`gpui_windows/src/events.rs`) fall out of the
-list. This is the check that keeps it instead.
+had already let a patched file (the Windows backend's `src/events.rs`) fall out
+of the list. This is the check that keeps it instead.
 
-What is compared: every crate the `[patch."https://github.com/zed-industries/zed"]`
-table points into `vendor/`, against `crates/<name>` of the Zed monorepo at the
-`rev` the workspace's `gpui` dependency pins. Both are read from the root
-manifest, so a revision bump needs nothing changed here. `vendor/taffy` and
-`vendor/unicode-width` come from crates.io rather than from Zed and are not
-checked.
+What is compared: every crate the `[patch.crates-io]` table points into
+`vendor/`, against `crates/<name>` of the gpui repository at the tag of the
+version the workspace's `gpui` dependency pins. Both are read from the root
+manifest, so a version bump needs nothing changed here. `vendor/unicode-width`
+is not in that table and is not checked.
 
 The rules, per file:
 
-* `Cargo.toml` at a crate's root is skipped: the manifests are flattened on
-  purpose (`workspace = true` resolved, examples and dev-dependencies dropped),
-  so every line of one differs and none of it is a patch to the code.
-  `LICENSE-*` at a crate's root is skipped too: upstream's is a symlink into
-  the monorepo root, and the vendored copy is the file it points at.
-* A file only upstream has to sit under `examples/`, `docs/`, `tests/` or
-  `benches/` — the parts of a crate the flattening drops. A source file that
-  went missing is a patch nothing can mark, so it is an error.
+* `Cargo.toml` at a crate's root is skipped: the vendored manifests are the
+  published ones (`workspace = true` resolved, examples and dev-dependencies
+  dropped), so every line of one differs and none of it is a patch to the code.
+  `LICENSE-*` at a crate's root is skipped too: upstream's may be a symlink into
+  the repository root, and the vendored copy is the file it points at.
+* A file only upstream has to sit under `examples/`, `docs/`, `tests/`,
+  `test_fonts/` or `benches/` — the parts of a crate the vendored copy drops. A
+  source file that went missing is a patch nothing can mark, so it is an error.
 * A file only in `vendor/` has to contain the marker somewhere.
 * A file in both is diffed (`git diff --no-index -U0`), and changes no more
   than `GAP` unchanged lines apart are taken as one patch — a marker comment
@@ -48,7 +47,7 @@ could not be fetched or the arguments are wrong.
 
 Requires Python 3.11 (for `tomllib`) and `git`. Fetching takes one shallow,
 blob-filtered, sparse clone of the four crate directories — a few megabytes,
-not the monorepo — into a temporary directory that is removed afterwards.
+not the repository — into a temporary directory that is removed afterwards.
 
 CI could run it as one step after checkout, with nothing else installed:
 `python3 scripts/vendor_check.py`. It needs network access to github.com.
@@ -68,14 +67,14 @@ from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-UPSTREAM_URL = "https://github.com/zed-industries/zed"
+UPSTREAM_URL = "https://github.com/zed-industries/gpui"
 MARKER = "RULOGMAN PATCH"
 
 # Changes this many unchanged lines apart, or fewer, are one patch.
 GAP = 3
 
 # The parts of a crate the vendored copy is allowed to leave out.
-DROPPED_DIRS = {"examples", "docs", "tests", "benches"}
+DROPPED_DIRS = {"examples", "docs", "tests", "test_fonts", "benches"}
 
 HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
 
@@ -94,19 +93,22 @@ class Finding:
 
 
 def manifest() -> tuple[str, dict[str, Path], str]:
-    """The pinned revision, the vendored crates by name, and the manifest text."""
+    """The pinned version's tag, the vendored crates by name, and the manifest text."""
     text = (ROOT / "Cargo.toml").read_text(encoding="utf-8")
     data = tomllib.loads(text)
-    rev = data["workspace"]["dependencies"]["gpui"]["rev"]
-    table = data.get("patch", {}).get(UPSTREAM_URL, {})
+    gpui = data["workspace"]["dependencies"]["gpui"]
+    version = gpui if isinstance(gpui, str) else gpui["version"]
+    if not version.startswith("="):
+        sys.exit(f"gpui is pinned as \"{version}\", not to an exact version")
+    table = data.get("patch", {}).get("crates-io", {})
     crates = {
         name: ROOT / spec["path"]
         for name, spec in table.items()
         if isinstance(spec, dict) and "path" in spec
     }
     if not crates:
-        sys.exit(f"no [patch.\"{UPSTREAM_URL}\"] path entries in Cargo.toml")
-    return rev, crates, text
+        sys.exit("no [patch.crates-io] path entries in Cargo.toml")
+    return f"v{version.removeprefix('=')}", crates, text
 
 
 def git(*args: str, cwd: Path | None = None) -> str:
@@ -119,12 +121,13 @@ def git(*args: str, cwd: Path | None = None) -> str:
     return result.stdout
 
 
-def fetch(rev: str, names: list[str], into: Path) -> Path:
-    """A sparse, shallow checkout of `crates/<name>` for each name at `rev`."""
+def fetch(tag: str, names: list[str], into: Path) -> Path:
+    """A sparse, shallow checkout of `crates/<name>` for each name at `tag`."""
     git("init", "-q", str(into))
     git("remote", "add", "origin", UPSTREAM_URL, cwd=into)
     git("sparse-checkout", "set", *(f"crates/{name}" for name in names), cwd=into)
-    git("fetch", "-q", "--depth", "1", "--filter=blob:none", "origin", rev, cwd=into)
+    git("fetch", "-q", "--depth", "1", "--filter=blob:none", "origin",
+        f"refs/tags/{tag}", cwd=into)
     git("checkout", "-q", "FETCH_HEAD", cwd=into)
     return into
 
@@ -219,12 +222,12 @@ def check_crate(name: str, upstream: Path, vendored: Path, listing: str) -> tupl
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     parser.add_argument("--upstream", type=Path,
-                        help="a Zed checkout at the pinned revision, instead of fetching one")
+                        help="a gpui checkout at the pinned version, instead of fetching one")
     parser.add_argument("--keep", action="store_true",
                         help="keep the fetched checkout and print its path")
     args = parser.parse_args()
 
-    rev, crates, listing = manifest()
+    tag, crates, listing = manifest()
     temp: Path | None = None
     try:
         if args.upstream:
@@ -233,19 +236,19 @@ def main() -> int:
                 print(f"{upstream} has no crates/ directory", file=sys.stderr)
                 return 2
             try:
-                head = git("rev-parse", "HEAD", cwd=upstream).strip()
+                tags = git("tag", "--points-at", "HEAD", cwd=upstream).split()
             except RuntimeError:
-                head = None
-                print(f"warning: {upstream} is not a git checkout; assuming it is at {rev}",
+                tags = [tag]
+                print(f"warning: {upstream} is not a git checkout; assuming it is at {tag}",
                       file=sys.stderr)
-            if head is not None and head != rev:
-                print(f"{upstream} is at {head}, but Cargo.toml pins {rev}", file=sys.stderr)
+            if tag not in tags:
+                print(f"{upstream} is not at {tag}, which Cargo.toml pins", file=sys.stderr)
                 return 2
         else:
             temp = Path(tempfile.mkdtemp(prefix="rugpui-vendor-check-"))
-            print(f"fetching {UPSTREAM_URL} at {rev[:12]} ...", file=sys.stderr)
+            print(f"fetching {UPSTREAM_URL} at {tag} ...", file=sys.stderr)
             try:
-                upstream = fetch(rev, sorted(crates), temp)
+                upstream = fetch(tag, sorted(crates), temp)
             except RuntimeError as error:
                 print(error, file=sys.stderr)
                 return 2

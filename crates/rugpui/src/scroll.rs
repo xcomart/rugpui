@@ -150,13 +150,6 @@ impl InteractiveElement for SmoothScroll {
 
 impl StatefulInteractiveElement for SmoothScroll {}
 
-impl IntoElement for SmoothScroll {
-    type Element = Self;
-    fn into_element(self) -> Self {
-        self
-    }
-}
-
 impl Element for SmoothScroll {
     type RequestLayoutState = AnyElement;
     type PrepaintState = ();
@@ -190,7 +183,7 @@ impl Element for SmoothScroll {
             .inner
             .take()
             .unwrap()
-            .on_scroll_wheel(move |event, window, cx| {
+            .on_scroll(move |event, window, cx| {
                 if event.delta.precise() || cx.reduce_motion() {
                     motion.borrow_mut().cancel();
                     return;
@@ -243,8 +236,8 @@ impl Element for SmoothScroll {
 mod tests {
     use super::*;
     use gpui::{
-        Context, Render, ScrollDelta, ScrollWheelEvent, TestAppContext, VisualTestContext, div,
-        point, size,
+        Context, Render, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext, div, point,
+        size,
     };
 
     struct Harness {
@@ -274,7 +267,7 @@ mod tests {
         let mut cx = VisualTestContext::from_window(window.into(), cx);
         cx.simulate_resize(size(px(300.), px(200.)));
         cx.run_until_parked();
-        let wheel = ScrollWheelEvent {
+        let wheel = ScrollEvent {
             position: point(px(50.), px(50.)),
             delta: ScrollDelta::Lines(point(0., -3.)),
             ..Default::default()
@@ -302,14 +295,14 @@ mod tests {
             px(-90.),
             "use the surface's own line height"
         );
-        cx.simulate_event(ScrollWheelEvent {
+        cx.simulate_event(ScrollEvent {
             position: point(px(50.), px(50.)),
             delta: ScrollDelta::Lines(point(0., -3.)),
             ..Default::default()
         });
         let halfway = scroll.offset().y;
 
-        cx.simulate_event(ScrollWheelEvent {
+        cx.simulate_event(ScrollEvent {
             position: point(px(50.), px(50.)),
             delta: ScrollDelta::Pixels(point(px(0.), px(-7.))),
             ..Default::default()
@@ -338,7 +331,7 @@ mod tests {
         cx.simulate_resize(size(px(300.), px(200.)));
         cx.update(|_, cx| cx.set_reduce_motion(true));
         cx.run_until_parked();
-        cx.simulate_event(ScrollWheelEvent {
+        cx.simulate_event(ScrollEvent {
             position: point(px(50.), px(50.)),
             delta: ScrollDelta::Lines(point(0., -3.)),
             ..Default::default()
@@ -348,7 +341,7 @@ mod tests {
             "reduced motion scrolls immediately"
         );
         cx.update(|_, cx| cx.set_reduce_motion(false));
-        cx.simulate_event(ScrollWheelEvent {
+        cx.simulate_event(ScrollEvent {
             position: point(px(50.), px(50.)),
             delta: ScrollDelta::Lines(point(0., -3.)),
             ..Default::default()

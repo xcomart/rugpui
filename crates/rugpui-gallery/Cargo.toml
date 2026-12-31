@@ -26,6 +26,6 @@ rugpui-shell.workspace = true
 gpui.workspace = true
 # The façade that picks a backend at compile time and starts it. Only an
 # *application* names this, which is why it appears here and in no other crate
-# of this workspace -- and it is what puts the three `gpui_linux`/`gpui_macos`/
-# `gpui_windows` patch entries to use.
+# of this workspace -- and it is what puts the three `gpui_platform_linux`/
+# `gpui_platform_macos`/`gpui_platform_windows` patch entries to use.
 gpui_platform.workspace = true

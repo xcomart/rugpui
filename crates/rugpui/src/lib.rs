@@ -55,6 +55,7 @@ pub mod color_picker;
 pub mod editor_theme;
 pub mod editor_theme_picker;
 pub mod icons;
+pub mod keys;
 pub mod list;
 pub mod menu;
 pub mod modal;
@@ -93,6 +94,7 @@ pub use editor_theme::{
 };
 pub use editor_theme_picker::{EditorThemePicker, EditorThemeSwatch};
 pub use icons::{CARET_DOWN, CARET_RIGHT, CARET_UP, EXPAND, ICONS, PLAY};
+pub use keys::key_binding;
 pub use list::{ListEvent, ListRowInfo, ListSource, ListView};
 pub use menu::{Anchor, ContextMenu, MenuButton, MenuEntry, OpenAppMenu, OpenContextMenu};
 pub use modal::{DismissReason, FocusReturn, FormRow, Modal, fit_label_width, form_row, modal};

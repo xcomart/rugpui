@@ -39,7 +39,7 @@ pub(super) fn paint_frame_shadow(frame: Bounds<Pixels>, shadow: &BoxShadow, wind
 
     // One layer, because nothing in it overlaps: the scene need not work out a
     // drawing order for each line.
-    window.paint_layer(to_pixels(layout.outer), |window| {
+    window.paint_layer(|window| {
         for (line, alpha) in layout.edge_lines() {
             window.paint_quad(fill(to_pixels(line), shade(alpha)));
         }

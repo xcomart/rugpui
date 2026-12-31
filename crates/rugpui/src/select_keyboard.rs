@@ -371,7 +371,7 @@ mod tests {
         (entity, cx)
     }
 
-    fn keys(cx: &mut VisualTestContext, keys: &str) {
+    fn keys(cx: &mut VisualTestContext, keys: &'static str) {
         for key in keys.split_whitespace() {
             cx.simulate_keystrokes(key);
             cx.simulate_event(gpui::KeyUpEvent {

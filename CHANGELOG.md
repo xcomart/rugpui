@@ -9,14 +9,39 @@ revision past it.
 
 ## [Unreleased]
 
+### Changed
+
+- gpui moved from a revision of Zed's monorepo to the published gpui 0.3.0, and
+  its layout engine to taffy 0.16. Every patch was carried over. Consumers:
+  - Take `gpui` and `gpui_platform` from crates.io at `=0.3.0`, and give the
+    patched crates in `[patch.crates-io]` under their new names: `gpui`,
+    `gpui_platform_linux`, `gpui_platform_macos` and `gpui_platform_windows`.
+  - Build with Rust 1.100, which is what CI uses now. gpui 0.3.0 does not
+    compile with 1.98.
+  - macOS 12 is the oldest system gpui runs on, so raise
+    `LSMinimumSystemVersion` to match.
+  - `App::open_window` answers with a task. Await it, or detach it: dropping it
+    cancels the window.
+  - `ScrollWheelEvent` is `ScrollEvent` and `on_scroll_wheel` is `on_scroll`.
+    `Modifiers::secondary` and `Modifiers::secondary_key` take the `App`.
+  - An element is its own `IntoElement`, so remove the hand-written impls.
+  - `KeyBinding::new` takes a `'static` chord. `rugpui::key_binding` takes one
+    put together at start-up.
+  - A child with `h_full()` or `size_full()` no longer takes its height from a
+    row that is sized by its content. Use `self_stretch()` there.
+- Text wraps by the Unicode line breaking rules, so a word stays with the
+  bracket after it.
+
+### Added
+
+- `rugpui::key_binding` binds a chord that is only known at run time.
+
 ### Fixed
 
 - Nested columns no longer multiply the cost of a layout. gpui's layout engine
   forgot a child's size between the two times a column asks for it, so every
   level of nesting doubled the work inside: a settings form took longer to lay
-  out than the rest of its frame, on every frame the pointer moved. The engine
-  is now vendored as `vendor/taffy` with that one fix. Consumers: nothing to
-  change, the vendored gpui brings it along.
+  out than the rest of its frame, on every frame the pointer moved.
 - A window with client-side decorations draws its rounded corners and its shadow
   without filling the area of the whole window once for every pixel row of a
   corner. What it looks like is unchanged.
