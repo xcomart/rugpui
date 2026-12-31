@@ -17,6 +17,9 @@ revision past it.
   out than the rest of its frame, on every frame the pointer moved. The engine
   is now vendored as `vendor/taffy` with that one fix. Consumers: nothing to
   change, the vendored gpui brings it along.
+- A window with client-side decorations draws its rounded corners and its shadow
+  without filling the area of the whole window once for every pixel row of a
+  corner. What it looks like is unchanged.
 
 ## [0.1.20] - 2026-12-17
 

@@ -45,6 +45,13 @@ exclude = [
 #     must stay so: `gpui_apple`, taken from git unpatched, generates the Metal
 #     shader bindings from the *upstream* `gpui/src/scene.rs` and its
 #     neighbors, not from the vendored copies.
+#   * `gpui/src/scene.rs` — what a clipped piece costs to draw. A primitive
+#     under several clip regions becomes one piece per region, and the
+#     renderers rasterize the whole geometry of a piece however little its
+#     content mask lets through, so a window-sized background was filled once
+#     for every pixel row of the rounded corners. `Quad::trim_to_mask` moves a
+#     quad's edges in to what shows wherever that changes no pixel, and rows a
+#     primitive shows equally wide stay one piece.
 #   * `gpui/src/tab_stop.rs`, `gpui/src/window.rs` and
 #     `gpui/src/elements/div.rs` — modal focus traps, replayed with cached
 #     tab stops, and default Tab traversal for forms without host bindings.

@@ -4,10 +4,12 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+// RULOGMAN PATCH: `BackgroundTag` and `SmallVec` are for cutting clipped fills.
 use crate::{
-    AtlasTextureId, AtlasTile, Background, Bounds, ContentMask, Corners, Edges, Hsla, Pixels,
-    Point, Radians, ScaledPixels, Size, bounds_tree::BoundsTree, point,
+    AtlasTextureId, AtlasTile, Background, BackgroundTag, Bounds, ContentMask, Corners, Edges,
+    Hsla, Pixels, Point, Radians, ScaledPixels, Size, bounds_tree::BoundsTree, point,
 };
+use smallvec::SmallVec;
 use std::{
     fmt::Debug,
     iter::Peekable,
@@ -103,13 +105,10 @@ impl Scene {
                 self.insert_clipped_primitive(primitive);
                 return;
             }
-            for region in regions.iter() {
-                let bounds = region.intersect(&visible);
-                if !bounds.is_empty() {
-                    let mut part = primitive.clone();
-                    part.content_mask_mut().bounds = bounds;
-                    self.insert_clipped_primitive(part);
-                }
+            for bounds in visible_parts(&regions, &visible) {
+                let mut part = primitive.clone();
+                part.content_mask_mut().bounds = bounds;
+                self.insert_clipped_primitive(part);
             }
         } else {
             self.insert_clipped_primitive(primitive);
@@ -137,6 +136,8 @@ impl Scene {
             }
             Primitive::Quad(quad) => {
                 quad.order = order;
+                // RULOGMAN PATCH: see `Quad::trim_to_mask`.
+                quad.trim_to_mask();
                 self.quads.push(*quad);
             }
             Primitive::Path(path) => {
@@ -222,6 +223,47 @@ impl Scene {
     }
 }
 
+/// RULOGMAN PATCH: the parts of `visible` inside the disjoint `regions`, as few
+/// rectangles as hold the same pixels.
+///
+/// Pixels are kept or dropped by their centers, so a part is widened or
+/// narrowed to the whole pixels whose centers it contains. That makes the
+/// nearly straight rows of a rounded corner equal to the rows beside them, and
+/// rows that end up equally wide and touch are joined into one rectangle.
+fn visible_parts(
+    regions: &[Bounds<ScaledPixels>],
+    visible: &Bounds<ScaledPixels>,
+) -> SmallVec<[Bounds<ScaledPixels>; 24]> {
+    let snap = |edge: ScaledPixels| ScaledPixels((edge.0 - 0.5).ceil());
+    let mut parts: SmallVec<[Bounds<ScaledPixels>; 24]> = regions
+        .iter()
+        .map(|region| region.intersect(visible))
+        .filter(|part| !part.is_empty())
+        .map(|part| {
+            Bounds::from_corners(
+                point(snap(part.left()), snap(part.top())),
+                point(snap(part.right()), snap(part.bottom())),
+            )
+        })
+        .filter(|part| !part.is_empty())
+        .collect();
+    parts.sort_by(|a, b| {
+        (a.left().0.total_cmp(&b.left().0))
+            .then(a.right().0.total_cmp(&b.right().0))
+            .then(a.top().0.total_cmp(&b.top().0))
+    });
+    parts.dedup_by(|next, joined| {
+        let continues = next.left() == joined.left()
+            && next.right() == joined.right()
+            && next.top() == joined.bottom();
+        if continues {
+            *joined = Bounds::from_corners(joined.origin, next.bottom_right());
+        }
+        continues
+    });
+    parts
+}
+
 // RULOGMAN PATCH: exercise clipping with real scene primitives and cached draws.
 #[cfg(test)]
 mod clip_region_tests {
@@ -247,9 +289,12 @@ mod clip_region_tests {
             ..Quad::default()
         });
         assert_eq!(scene.quads.len(), 2);
-        for (quad, region) in scene.quads.iter().zip(regions.iter()) {
-            assert_eq!(quad.content_mask.bounds, *region);
-            assert_eq!(quad.bounds, full);
+        for region in regions.iter() {
+            let covering = scene
+                .quads
+                .iter()
+                .filter(|quad| quad.content_mask.bounds == *region);
+            assert_eq!(covering.count(), 1);
         }
         let mut replay = Scene {
             clip_regions: Some(regions),
@@ -258,6 +303,177 @@ mod clip_region_tests {
         replay.replay(0..scene.len(), &scene);
         assert_eq!(replay.quads.len(), 2);
         assert_eq!(replay.len(), scene.len());
+    }
+
+    /// The rows a 10 px rounded frame cuts a 100 px square into, the straight
+    /// middle first.
+    fn rounded_rows() -> Arc<[Bounds<ScaledPixels>]> {
+        let mut rows = vec![bounds(0., 10., 100., 80.)];
+        for row in 0..10 {
+            let depth = 10. - (row as f32 + 0.5);
+            let inset = 10. - (100. - depth * depth).sqrt();
+            rows.push(bounds(inset, row as f32, 100. - 2. * inset, 1.));
+            rows.push(bounds(inset, 99. - row as f32, 100. - 2. * inset, 1.));
+        }
+        rows.into()
+    }
+
+    /// How many pixels the quads are rasterized over, shown or not.
+    fn rasterized(quads: &[Quad]) -> f32 {
+        quads
+            .iter()
+            .map(|quad| quad.bounds.size.width.0 * quad.bounds.size.height.0)
+            .sum()
+    }
+
+    /// The distances `fs_quad` colors a pixel by, to the outer and the inner
+    /// edge of the border nearest to it, and that border's widths.
+    fn shaded(quad: &Quad, pixel: Point<ScaledPixels>) -> [f32; 4] {
+        let half_width = quad.bounds.size.width.0 / 2.;
+        let half_height = quad.bounds.size.height.0 / 2.;
+        let x = pixel.x.0 - quad.bounds.origin.x.0 - half_width;
+        let y = pixel.y.0 - quad.bounds.origin.y.0 - half_height;
+        let radii = &quad.corner_radii;
+        let radius = match (x < 0., y < 0.) {
+            (true, true) => radii.top_left,
+            (true, false) => radii.bottom_left,
+            (false, true) => radii.top_right,
+            (false, false) => radii.bottom_right,
+        }
+        .0;
+        let widths = &quad.border_widths;
+        let border_x = if x < 0. { widths.left } else { widths.right }.0;
+        let border_y = if y < 0. { widths.top } else { widths.bottom }.0;
+        let (corner_x, corner_y) = (x.abs() - half_width, y.abs() - half_height);
+        let (from_x, from_y) = (corner_x + radius, corner_y + radius);
+        let outer =
+            from_x.max(0.).hypot(from_y.max(0.)) + from_x.min(0.).max(from_y.min(0.)) - radius;
+        let inner = (corner_x + border_x).max(corner_y + border_y);
+        [outer, inner, border_x, border_y]
+    }
+
+    #[test]
+    fn trimming_changes_no_pixel_that_shows() {
+        let whole = Quad {
+            bounds: bounds(3., 5., 60., 40.),
+            background: crate::hsla(0., 0., 0., 0.5).into(),
+            border_color: crate::hsla(0.3, 1., 0.5, 1.),
+            corner_radii: Corners {
+                top_left: ScaledPixels(4.),
+                top_right: ScaledPixels(9.),
+                bottom_right: ScaledPixels(0.),
+                bottom_left: ScaledPixels(12.),
+            },
+            border_widths: Edges {
+                top: ScaledPixels(1.),
+                right: ScaledPixels(2.),
+                bottom: ScaledPixels(3.),
+                left: ScaledPixels(0.),
+            },
+            ..Quad::default()
+        };
+        for mask in [
+            bounds(0., 0., 80., 60.),
+            bounds(3., 5., 60., 2.),
+            bounds(3., 42., 60., 3.),
+            bounds(3., 7., 13., 35.),
+            bounds(50., 7., 13., 35.),
+            bounds(3., 5., 30., 20.),
+            bounds(40., 30., 40., 40.),
+            bounds(20., 20., 5., 5.),
+        ] {
+            let mut trimmed = whole;
+            trimmed.content_mask = ContentMask { bounds: mask };
+            trimmed.trim_to_mask();
+            let visible = whole.bounds.intersect(&mask);
+            assert_eq!(trimmed.bounds.intersect(&mask), visible);
+            for y in visible.top().0 as i32..visible.bottom().0 as i32 {
+                for x in visible.left().0 as i32..visible.right().0 as i32 {
+                    let pixel = point(px(x as f32 + 0.5), px(y as f32 + 0.5)).scale(1.);
+                    assert_eq!(shaded(&trimmed, pixel), shaded(&whole, pixel), "{x},{y}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn trimming_leaves_what_depends_on_the_whole_quad() {
+        let mask = ContentMask {
+            bounds: bounds(0., 0., 100., 2.),
+        };
+        let dashed = Quad {
+            bounds: bounds(0., 0., 100., 100.),
+            content_mask: mask,
+            border_style: BorderStyle::Dashed,
+            border_widths: Edges::all(ScaledPixels(1.)),
+            ..Quad::default()
+        };
+        let gradient = Quad {
+            bounds: bounds(0., 0., 100., 100.),
+            content_mask: mask,
+            background: crate::linear_gradient(
+                180.,
+                crate::linear_color_stop(crate::black(), 0.),
+                crate::linear_color_stop(crate::white(), 1.),
+            ),
+            ..Quad::default()
+        };
+        for quad in [dashed, gradient] {
+            let mut trimmed = quad;
+            trimmed.trim_to_mask();
+            assert_eq!(trimmed.bounds, quad.bounds);
+        }
+    }
+
+    #[test]
+    fn a_clipped_fill_is_rasterized_little_larger_than_it_shows() {
+        let full = bounds(0., 0., 100., 100.);
+        let mut scene = Scene {
+            clip_regions: Some(rounded_rows()),
+            ..Scene::default()
+        };
+        scene.insert_primitive(Quad {
+            bounds: full,
+            content_mask: ContentMask { bounds: full },
+            background: crate::hsla(0., 0., 0., 0.5).into(),
+            ..Quad::default()
+        });
+        assert!(rasterized(&scene.quads) < 2. * 100. * 100.);
+        // Every pixel whose center a row holds is filled exactly once.
+        for y in 0..100 {
+            for x in 0..100 {
+                let center = point(px(x as f32 + 0.5), px(y as f32 + 0.5)).scale(1.);
+                let expected = rounded_rows().iter().any(|row| row.contains(&center));
+                let painted = scene
+                    .quads
+                    .iter()
+                    .filter(|quad| {
+                        quad.bounds.contains(&center) && quad.content_mask.bounds.contains(&center)
+                    })
+                    .count();
+                assert_eq!(painted, usize::from(expected), "at {x},{y}");
+            }
+        }
+    }
+
+    #[test]
+    fn rows_a_primitive_does_not_reach_the_ends_of_are_one_part() {
+        // A rounded panel clear of the corners, though not of their rows.
+        let panel = bounds(20., 2., 60., 96.);
+        let mut scene = Scene {
+            clip_regions: Some(rounded_rows()),
+            ..Scene::default()
+        };
+        scene.insert_primitive(Quad {
+            bounds: panel,
+            content_mask: ContentMask { bounds: panel },
+            background: crate::hsla(0., 0., 0., 1.).into(),
+            corner_radii: Corners::all(ScaledPixels(6.)),
+            ..Quad::default()
+        });
+        assert_eq!(scene.quads.len(), 1);
+        assert_eq!(scene.quads[0].bounds, panel);
+        assert_eq!(scene.quads[0].content_mask.bounds, panel);
     }
 
     #[test]
@@ -703,6 +919,61 @@ pub struct Quad {
     pub border_color: Hsla,
     pub corner_radii: Corners<ScaledPixels>,
     pub border_widths: Edges<ScaledPixels>,
+}
+
+impl Quad {
+    /// RULOGMAN PATCH: shrinks the quad towards what its content mask lets show.
+    ///
+    /// The wgpu shaders apply the mask per pixel, after rasterizing the whole
+    /// quad: an outline drawn as four masked strips, or a window-sized fill cut
+    /// into the rows of a rounded corner, is shaded in full once for each piece.
+    ///
+    /// The shader measures a pixel from the edges nearest to it, the ones on its
+    /// side of the quad's center. So where only one half shows, the opposite edge
+    /// can move in until the center is at the end of the mask, and every pixel
+    /// that shows is still drawn exactly as it was. Dashes, gradients and
+    /// patterns do depend on the whole quad and keep it.
+    fn trim_to_mask(&mut self) {
+        if self.background.tag != BackgroundTag::Solid
+            || (self.border_style != BorderStyle::Solid && self.border_widths != Edges::default())
+        {
+            return;
+        }
+        let visible = self.bounds.intersect(&self.content_mask.bounds);
+        let (left, top) = (self.bounds.left(), self.bounds.top());
+        let (right, bottom) = (self.bounds.right(), self.bounds.bottom());
+        let none = ScaledPixels(0.);
+
+        let trimmed_right = visible.right() + (visible.right() - left);
+        let trimmed_left = visible.left() - (right - visible.left());
+        if trimmed_right < right {
+            self.bounds.size.width = trimmed_right - left;
+            self.border_widths.right = none;
+            self.corner_radii.top_right = none;
+            self.corner_radii.bottom_right = none;
+        } else if trimmed_left > left {
+            self.bounds.origin.x = trimmed_left;
+            self.bounds.size.width = right - trimmed_left;
+            self.border_widths.left = none;
+            self.corner_radii.top_left = none;
+            self.corner_radii.bottom_left = none;
+        }
+
+        let trimmed_bottom = visible.bottom() + (visible.bottom() - top);
+        let trimmed_top = visible.top() - (bottom - visible.top());
+        if trimmed_bottom < bottom {
+            self.bounds.size.height = trimmed_bottom - top;
+            self.border_widths.bottom = none;
+            self.corner_radii.bottom_left = none;
+            self.corner_radii.bottom_right = none;
+        } else if trimmed_top > top {
+            self.bounds.origin.y = trimmed_top;
+            self.bounds.size.height = bottom - trimmed_top;
+            self.border_widths.top = none;
+            self.corner_radii.top_left = none;
+            self.corner_radii.top_right = none;
+        }
+    }
 }
 
 impl From<Quad> for Primitive {
