@@ -35,6 +35,11 @@ revision past it.
   instead of the wide cells of Windows. Windows keeps its own. Consumers: nothing
   to change for one that takes `rugpui_shell::window_control_icons()`; with icons
   of your own, see `WindowControlStyle`.
+- On Linux a window opens Vulkan or OpenGL, whichever it ends up drawing with,
+  rather than both. There are at most eight worker threads, and they share two
+  malloc arenas. Together that saves 10 to 50 MB of memory, the most where
+  Vulkan works. The GPU picked is the same, and `GPUI_DEVICE_ID` and
+  `MALLOC_ARENA_MAX` still have the last word.
 
 ### Added
 

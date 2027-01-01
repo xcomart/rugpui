@@ -1,5 +1,8 @@
 mod dispatcher;
 mod display_connection;
+// RULOGMAN PATCH: see `gpu_context.rs`.
+#[cfg(any(feature = "wayland", feature = "x11"))]
+mod gpu_context;
 mod headless;
 mod keyboard;
 mod platform;

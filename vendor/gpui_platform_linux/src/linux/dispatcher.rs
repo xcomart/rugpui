@@ -26,12 +26,34 @@ pub(crate) struct LinuxDispatcher {
 }
 
 const MIN_THREADS: usize = 2;
+// RULOGMAN PATCH: one worker per CPU is a stack and a heap cache for each of a
+// workstation's thirty-two, and what they run mostly waits on a disk, a network
+// or a database rather than on a CPU. Not fewer than this, because a blocking
+// call keeps its worker to itself.
+const MAX_THREADS: usize = 8;
+
+// RULOGMAN PATCH: glibc gives almost every thread a heap of its own, up to eight
+// per CPU, and what one of them frees is no use to the others. The workers below
+// allocate little and seldom at the same time, so two heaps serve them all. Has
+// to run before the workers start; `MALLOC_ARENA_MAX` still has the last word.
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+fn limit_malloc_arenas() {
+    if std::env::var_os("MALLOC_ARENA_MAX").is_none() {
+        // SAFETY: always safe to call; it only sets a limit, under malloc's lock.
+        unsafe { libc::mallopt(libc::M_ARENA_MAX, 2) };
+    }
+}
 
 impl LinuxDispatcher {
     pub fn new(main_sender: PriorityQueueCalloopSender<RunnableVariant>) -> Self {
+        // RULOGMAN PATCH: see above.
+        #[cfg(all(target_os = "linux", target_env = "gnu"))]
+        limit_malloc_arenas();
+
         let (background_sender, background_receiver) = PriorityQueueReceiver::new();
-        let thread_count =
-            std::thread::available_parallelism().map_or(MIN_THREADS, |i| i.get().max(MIN_THREADS));
+        // RULOGMAN PATCH: upstream sets no upper limit.
+        let thread_count = std::thread::available_parallelism()
+            .map_or(MIN_THREADS, |i| i.get().clamp(MIN_THREADS, MAX_THREADS));
 
         let mut background_threads = (0..thread_count)
             .map(|i| {

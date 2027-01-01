@@ -600,6 +600,13 @@ impl WaylandWindowState {
                 // Prefer Mailbox to avoid blocking. Falls back to FIFO if Mailbox is unsupported.
                 preferred_present_mode: Some(wgpu::PresentMode::Mailbox),
             };
+            // RULOGMAN PATCH: see `gpu_context.rs`.
+            crate::linux::gpu_context::open_gpu_context(
+                &gpu_context,
+                &raw_window,
+                &config,
+                compositor_gpu,
+            );
             WgpuRenderer::new(gpu_context, &raw_window, config, compositor_gpu)?
         };
 

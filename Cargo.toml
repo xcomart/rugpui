@@ -79,6 +79,18 @@ exclude = [
 #     outline but the rounded corners. Upstream declares nothing for such a
 #     window, so the compositor blends all of it with what lies behind on every
 #     frame of a drag. The region is committed with the buffer it describes.
+#   * `gpui_platform_linux/src/linux/gpu_context.rs`, called from
+#     `gpui_platform_linux/src/linux/wayland/window.rs` and
+#     `gpui_platform_linux/src/linux/x11/window.rs` and declared in
+#     `gpui_platform_linux/src/linux.rs` — one graphics API instead of two.
+#     Upstream opens Vulkan and OpenGL together to choose an adapter and keeps
+#     both open, which leaves the drivers of the unused one in memory. Each is
+#     opened by itself here, in the order upstream ranks them, so the adapter
+#     picked is the same.
+#   * `gpui_platform_linux/src/linux/dispatcher.rs` — at most eight worker
+#     threads rather than one per CPU, and two malloc arenas instead of one for
+#     nearly every one of them. What a worker frees in its own arena the rest of
+#     the process cannot use.
 #   * `gpui/src/window.rs`, `gpui/src/platform/test/window.rs` and
 #     `gpui_platform_linux/src/linux/x11/window.rs` — moving a window does not redraw
 #     it. X11 reports a move and a resize with the same event, and either one
