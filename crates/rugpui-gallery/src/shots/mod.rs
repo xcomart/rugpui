@@ -137,27 +137,28 @@ pub fn find(name: &str) -> Option<&'static Shot> {
 /// Sized to the shot rather than to the screen, and titled with the shot's own
 /// name so that a run left half-finished says which picture it stopped on.
 pub fn open(shot: &'static Shot, theme_id: &str, cx: &mut App) {
-    let title = format!("rugpui shot — {} — {theme_id}", shot.name);
-    let opening = cx.open_window(
-        WindowOptions {
-            window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
-                None,
-                size(px(shot.width), px(shot.height)),
-                cx,
-            ))),
-            titlebar: Some(TitlebarOptions {
-                title: Some(title.into()),
+    let title = SharedString::from(format!("rugpui shot — {} — {theme_id}", shot.name));
+    crate::expect_window(cx, move |cx| {
+        cx.open_window(
+            WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
+                    None,
+                    size(px(shot.width), px(shot.height)),
+                    cx,
+                ))),
+                titlebar: Some(TitlebarOptions {
+                    title: Some(title.clone()),
+                    ..Default::default()
+                }),
+                app_id: Some("rugpui-gallery".into()),
                 ..Default::default()
-            }),
-            app_id: Some("rugpui-gallery".into()),
-            ..Default::default()
-        },
-        |window, cx| {
-            let view = (shot.build)(window, cx);
-            cx.new(|_cx| Frame { view })
-        },
-    );
-    crate::expect_window(opening, cx);
+            },
+            |window, cx| {
+                let view = (shot.build)(window, cx);
+                cx.new(|_cx| Frame { view })
+            },
+        )
+    });
 }
 
 /// The window's root, which holds the view a builder made.

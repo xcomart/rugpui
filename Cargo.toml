@@ -296,12 +296,13 @@ ring = "0.17"
 #
 # `windows` is what the caption module pins the native title bar to the app
 # theme with, at the version gpui already links (0.62) so the bindings are
-# shared rather than duplicated in the tree; `raw-window-handle` is how gpui
-# hands out the `HWND` it needs. `windows-registry` is the one registry
+# shared rather than duplicated in the tree, which is also what lets
+# `first_window` read the error code out of gpui's own errors;
+# `raw-window-handle` is how gpui hands out the `HWND` the caption needs. `windows-registry` is the one registry
 # consumer: after a self-update the shell corrects the `DisplayVersion` in the
 # uninstall entry an Inno Setup installer wrote, so that winget still recognizes
 # the installed copy.
-windows = { version = "0.62", features = ["Win32_Graphics_Dwm"] }
+windows = { version = "0.62", features = ["Win32_Graphics_Dwm", "Win32_Graphics_Dxgi"] }
 windows-registry = "0.6"
 raw-window-handle = "0.6"
 

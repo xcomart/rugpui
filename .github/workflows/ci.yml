@@ -2,9 +2,9 @@
 #
 # gpui comes from crates.io at an exact version with four crates patched on top
 # of it under vendor/, so the only network this build needs is crates.io.
-# Nothing here talks to a server, boots a JVM or opens a window: the tests run
-# on gpui's headless test platform, which is why one job per operating system
-# is the whole matrix.
+# Nothing here talks to a server or boots a JVM, and the tests run on gpui's
+# headless test platform, which is why one job per operating system is the whole
+# matrix. One Windows step launches the gallery, where no desktop can show it.
 #
 # `dev` is built as well as `main`: the applications pin a rugpui revision
 # from `dev` long before it reaches `main`, so that is where a revision has to
@@ -93,6 +93,32 @@ jobs:
 
       - name: test (custom-syntax)
         run: cargo test -p rugpui-editor --features custom-syntax --locked
+
+      # A launch where Windows has no desktop to put the window on, which is how
+      # winget's validation starts an installed application: it has to go on
+      # waiting instead of exiting. Nothing headless reaches the renderer this
+      # depends on, so the gallery is run for real, by a scheduled task of the
+      # SYSTEM account. The error code in the log shows that the session was one
+      # without a desktop, so the step cannot pass for the wrong reason.
+      - name: a launch without a desktop waits
+        if: runner.os == 'Windows'
+        timeout-minutes: 20
+        shell: pwsh
+        run: |
+          cargo build -p rugpui-gallery --locked
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $exe = (Resolve-Path target/debug/rugpui-gallery.exe).Path
+          $log = Join-Path $env:RUNNER_TEMP 'no-desktop.log'
+          $action = New-ScheduledTaskAction -Execute cmd.exe -Argument "/c `"`"$exe`" 2> `"$log`"`""
+          Register-ScheduledTask -TaskName no-desktop -Action $action -User SYSTEM -RunLevel Highest | Out-Null
+          Start-ScheduledTask -TaskName no-desktop
+          Start-Sleep -Seconds 20
+          $running = Get-Process rugpui-gallery -ErrorAction SilentlyContinue
+          Get-Content $log
+          Stop-ScheduledTask -TaskName no-desktop
+          $running | Stop-Process -Force -ErrorAction SilentlyContinue
+          if (-not (Select-String -Path $log -SimpleMatch '0x887A0022' -Quiet)) { throw 'the session had a desktop, or the launch failed earlier' }
+          if (-not $running) { throw 'the launch gave up' }
 
   # What the next toolchain bump will bring, ahead of time: the same lints on
   # whatever `stable` is today. Non-blocking, because a lint added upstream is

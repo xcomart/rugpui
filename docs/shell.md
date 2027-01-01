@@ -56,7 +56,8 @@ sequenceDiagram
     M->>S: set_strings(Box::new(Words), cx)
     M->>S: set_update_policy(Box::new(Policy), cx)
     M->>S: update::clean_leftovers() on the background executor
-    M->>G: cx.open_window(options, ..)
+    M->>S: open_first_window(cx, ..)
+    S->>G: cx.open_window(options, ..)
 ```
 
 `identity(cx)` answers from the gpui global and panics when `init` has not run —
@@ -71,6 +72,31 @@ logs a debug line: an application that does not offer "ignore this version"
 simply never suppresses anything. `set_ignored_release` takes the policy out of
 the global for the duration of the call and puts it back, because your
 implementation wants a `&mut App` of its own to write settings with.
+
+### A launch without a desktop
+
+Windows also runs programs where there is no desktop to show a window on: in a
+service's session, from a scheduled task of the `SYSTEM` account, and in the
+validation winget runs on a submitted package. `cx.open_window` fails there with
+`0x887A0022`, a resource that is not available now but may be later. An
+application that gives up on it exits at once, and winget marks the package.
+
+[`open_first_window`](../crates/rugpui-shell/src/first_window.rs) asks again every
+second for up to five minutes, and hands any other error back at once:
+
+```rust
+cx.spawn(async move |cx| {
+    rugpui_shell::open_first_window(cx, move |cx| {
+        cx.open_window(options(cx), |window, cx| cx.new(|cx| Workspace::new(window, cx)))
+    })
+    .await
+    .expect("failed to open the window");
+    cx.update(|cx| cx.activate(true));
+})
+.detach();
+```
+
+The closure runs once per attempt, so it builds its options afresh each time.
 
 ## The strings the shell looks up
 

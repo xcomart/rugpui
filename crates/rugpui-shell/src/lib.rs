@@ -27,6 +27,7 @@
 //! | Module | What it holds |
 //! |---|---|
 //! | [`close_guard`] | [`CloseGuard`] and the one path the caption's close, the platform's close, Quit and the update restart all go through, so an application can ask before work is lost. |
+//! | [`first_window`] | [`open_first_window`], which waits for a desktop when the launch has none to put its window on. |
 //! | [`chrome`] | [`TitlebarStyle`] and everything a window has to put back when the platform stops drawing its caption: the drag, the resize grips, the caption buttons, the background appearance. |
 //! | [`caption`] | Keeping the *platform's* caption in step with the application's theme, where there still is one. |
 //! | [`pane`] | [`PaneTree`], the split layout, and [`Pane`], one pane's tab strip. |
@@ -83,6 +84,7 @@ pub mod catalog;
 pub mod catalog_ui;
 pub mod chrome;
 pub mod close_guard;
+pub mod first_window;
 pub mod form;
 pub mod icons;
 mod inject;
@@ -111,6 +113,7 @@ pub use close_guard::{
     CloseChoice, CloseGuard, CloseIntent, UnsavedWorkDialog, clear_close_guard, proceed,
     request_close, request_quit, request_restart, set_close_guard,
 };
+pub use first_window::open_first_window;
 pub use icons::{
     IconSet, WINDOW_CLOSE, WINDOW_CONTROL_ICONS, WINDOW_MAXIMIZE, WINDOW_MINIMIZE, WINDOW_RESTORE,
     icon, window_control_icons,

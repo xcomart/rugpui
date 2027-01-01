@@ -35,6 +35,11 @@ revision past it.
 ### Added
 
 - `rugpui::key_binding` binds a chord that is only known at run time.
+- `rugpui_shell::open_first_window` opens an application's first window and, where
+  Windows has no desktop to put it on, tries again every second for up to five
+  minutes instead of failing. Consumers: wrap the `open_window` call of the
+  launch in it, or the application still exits at once in such a session, which
+  winget's validation reports as `Validation-Executable-Error`.
 
 ### Fixed
 

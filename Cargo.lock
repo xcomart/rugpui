@@ -4627,6 +4627,7 @@ version = "0.1.20"
 dependencies = [
  "gpui",
  "gpui_platform",
+ "log",
  "rugpui",
  "rugpui-editor",
  "rugpui-grid",
