@@ -125,7 +125,7 @@ pub use theme_store::ThemeDirs;
 pub use tooltip::{Tooltip, tooltip_frame, tooltip_label, tooltip_with};
 pub use tree::{ChildState, TreeEvent, TreeRow, TreeRowInfo, TreeSource, TreeView};
 pub use view::cached_view;
-pub use window_controls::{WindowControlIcons, WindowControls};
+pub use window_controls::{WindowControlIcons, WindowControlStyle, WindowControls};
 
 use gpui::App;
 

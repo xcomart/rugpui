@@ -209,8 +209,9 @@ The two strips carry fixed element ids — `window-controls-leading` and
 `window-controls-trailing` — so they render straight into the row: leading
 before whatever it starts with, trailing after whatever it ends with. Build
 `icons` with `rugpui_shell::window_control_icons()`, which is the four paths of
-[`WINDOW_CONTROL_ICONS`](../crates/rugpui-shell/src/icons.rs) in the shape
-`rugpui::WindowControlIcons` wants; see
+[`WINDOW_CONTROL_ICONS`](../crates/rugpui-shell/src/icons.rs) that go with the
+platform's look, in the shape `rugpui::WindowControlIcons` wants: the caption
+buttons of Windows there, and on Linux the round ones of KDE's Breeze. See
 [window-controls](./widgets/window-controls.md) for what the strip draws.
 
 ![A title bar row with a menu trigger, a title and caption buttons](./screenshots/shell/title-bar.png)
@@ -232,7 +233,7 @@ div().relative().size_full().children(
 ### Icons
 
 [`IconSet`](../crates/rugpui-shell/src/icons.rs) is a `gpui::AssetSource` over
-several `const` tables, searched in order, so this crate's four caption glyphs,
+several `const` tables, searched in order, so this crate's caption glyphs,
 the widget layer's disclosure marks and menu trigger, and your own icons stay
 three slices in the three crates they belong to:
 

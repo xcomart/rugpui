@@ -31,9 +31,15 @@ revision past it.
     row that is sized by its content. Use `self_stretch()` there.
 - Text wraps by the Unicode line breaking rules, so a word stays with the
   bracket after it.
+- On Linux a self-drawn title bar has the round window buttons of KDE's Breeze
+  instead of the wide cells of Windows. Windows keeps its own. Consumers: nothing
+  to change for one that takes `rugpui_shell::window_control_icons()`; with icons
+  of your own, see `WindowControlStyle`.
 
 ### Added
 
+- `rugpui::WindowControlStyle`, `WindowControls::style` and
+  `rugpui_shell::window_control_icons_for` draw the window buttons in a given look.
 - `rugpui::key_binding` binds a chord that is only known at run time.
 - `rugpui_shell::open_first_window` opens an application's first window and, where
   Windows has no desktop to put it on, tries again every second for up to five

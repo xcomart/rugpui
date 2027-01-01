@@ -116,7 +116,7 @@ pub use close_guard::{
 pub use first_window::open_first_window;
 pub use icons::{
     IconSet, WINDOW_CLOSE, WINDOW_CONTROL_ICONS, WINDOW_MAXIMIZE, WINDOW_MINIMIZE, WINDOW_RESTORE,
-    icon, window_control_icons,
+    icon, window_control_icons, window_control_icons_for,
 };
 pub use inject::{
     AppIdentity, Strings, UpdatePolicy, identity, ignored_release, init, init_process_identity,
