@@ -435,33 +435,28 @@ struct StripState {
     /// [`TabBar::on_menu_open_change`].
     menu_open: bool,
     /// The active index the last frame was drawn with, so a change of tab is
-    /// noticed and the new one brought into view.
-    active: usize,
+    /// noticed and the new one brought into view. `None` until the first frame.
+    active: Option<usize>,
 }
 
 impl StripState {
-    /// The state of the bar `id`, and whether `active` has taken over the top
-    /// since the frame before.
-    ///
-    /// A strip seen for the first time has nothing to compare with and counts
-    /// as unchanged: it opens where its handle already stands.
+    /// The state of the bar `id`, and the active index the frame before was
+    /// drawn with — `None` for a strip that frame did not hold.
     fn of(
         id: &ElementId,
         active: usize,
         window: &mut Window,
         cx: &mut App,
-    ) -> (Entity<Self>, bool) {
+    ) -> (Entity<Self>, Option<usize>) {
         let state =
             window.use_keyed_state(ElementId::from((id.clone(), "strip")), cx, |_, _| Self {
                 scroll: ScrollHandle::new(),
                 scrollbar: ScrollbarState::new(),
                 menu_open: false,
-                active,
+                active: None,
             });
-        let switched = state.update(cx, |state, _| {
-            std::mem::replace(&mut state.active, active) != active
-        });
-        (state, switched)
+        let previous = state.update(cx, |state, _| state.active.replace(active));
+        (state, previous)
     }
 }
 
@@ -596,7 +591,8 @@ impl TabBar {
     /// another connection is on top — or to scroll it from outside. The handle
     /// indexes the tabs in display order; the strip itself brings a tab into
     /// view through [`gpui::ScrollHandle::scroll_to_item`] when it becomes the
-    /// active one, and an owner can do the same at any other time.
+    /// active one and when the handle is drawn for the first time, and an owner
+    /// can do the same at any other time.
     pub fn scroll_handle(mut self, handle: &ScrollHandle) -> Self {
         self.scroll_handle = Some(handle.clone());
         self
@@ -855,7 +851,7 @@ impl RenderOnce for TabBar {
         // beside it.
         let line_height = window.line_height();
 
-        let (strip, switched) = StripState::of(&id, active, window, cx);
+        let (strip, previous) = StripState::of(&id, active, window, cx);
         let scroll_handle = self
             .scroll_handle
             .clone()
@@ -863,8 +859,16 @@ impl RenderOnce for TabBar {
         // Only when the tab on top has changed: a tab the owner brought up — from
         // the dropdown, a command, a click on one half hidden under the edge — is
         // never left out of sight, while a strip the user has scrolled away from
-        // its active tab stays where they put it.
-        if switched && active < tab_count {
+        // its active tab stays where they put it. A strip the last frame did not
+        // hold is either back with a handle that still knows its tabs, and then
+        // it stays put as well, or it has never shown this tab — a restored
+        // session opens with any of its tabs on top — and then there is no
+        // position of the user's to keep.
+        let reveal = match previous {
+            Some(previous) => previous != active,
+            None => scroll_handle.bounds_for_item(active).is_none(),
+        };
+        if reveal && active < tab_count {
             scroll_handle.scroll_to_item(active);
         }
 
@@ -2810,12 +2814,15 @@ mod tests {
         active: usize,
         strip: ScrollHandle,
         selected: Vec<usize>,
+        /// Whether the strip is drawn at all, as a pane's is not while another
+        /// connection is on top.
+        shown: bool,
     }
 
     impl Render for BareHarness {
         fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
             let this = cx.entity();
-            div().size_full().text_size(px(INHERITED_TEXT)).child(
+            let strip = self.shown.then(|| {
                 TabBar::new("tabs")
                     .tabs(self.tabs.clone())
                     .active(self.active)
@@ -2826,8 +2833,12 @@ mod tests {
                             harness.selected.push(index);
                             cx.notify();
                         });
-                    }),
-            )
+                    })
+            });
+            div()
+                .size_full()
+                .text_size(px(INHERITED_TEXT))
+                .children(strip)
         }
     }
 
@@ -2843,6 +2854,7 @@ mod tests {
             active,
             strip: ScrollHandle::new(),
             selected: Vec::new(),
+            shown: true,
         });
         let entity = window.root(cx).expect("the harness window");
         let mut cx = VisualTestContext::from_window(*window.deref(), cx);
@@ -2941,16 +2953,58 @@ mod tests {
         );
     }
 
-    /// A tab that comes to the top is scrolled into view, and only then: the
-    /// strip opens where its handle stands, and scrolling away from the active
-    /// tab is left alone.
+    /// A strip that opens with a tab past its edge on top, as a restored
+    /// session does, shows that tab from its first frame.
+    #[gpui::test]
+    fn a_strip_opens_on_its_active_tab(cx: &mut TestAppContext) {
+        let (harness, mut cx) = open_bare(cx, many_tabs(), CROWDED - 1);
+        let end = harness.read_with(&cx, |harness, _| harness.strip.max_offset().x);
+        assert!(end > px(0.), "the strip does not overflow");
+        assert_eq!(
+            bare_offset(&harness, &mut cx),
+            end,
+            "the strip opened away from its active tab"
+        );
+    }
+
+    /// A strip that was off screen comes back where the user left it, even
+    /// scrolled away from its active tab.
+    #[gpui::test]
+    fn a_strip_comes_back_where_it_was_left(cx: &mut TestAppContext) {
+        let (harness, mut cx) = open_bare(cx, many_tabs(), CROWDED - 1);
+        turn_the_wheel(
+            &mut cx,
+            point(px(INSIDE_FIRST_TAB), px(ROW_MIDDLE)),
+            ScrollDelta::Lines(point(0., 3.)),
+        );
+        cx.run_until_parked();
+        let left = bare_offset(&harness, &mut cx);
+        let end = harness.read_with(&cx, |harness, _| harness.strip.max_offset().x);
+        assert!(left < end, "the wheel did not scroll the strip back");
+
+        for shown in [false, true] {
+            harness.update(&mut cx, |harness, cx| {
+                harness.shown = shown;
+                cx.notify();
+            });
+            cx.run_until_parked();
+        }
+        assert_eq!(
+            bare_offset(&harness, &mut cx),
+            left,
+            "the strip did not keep its position"
+        );
+    }
+
+    /// A tab that comes to the top is scrolled into view, and only then:
+    /// scrolling away from the active tab is left alone.
     #[gpui::test]
     fn a_newly_active_tab_is_brought_into_view(cx: &mut TestAppContext) {
-        let (harness, mut cx) = open_bare(cx, many_tabs(), CROWDED - 1);
+        let (harness, mut cx) = open_bare(cx, many_tabs(), 0);
         assert_eq!(
             bare_offset(&harness, &mut cx),
             px(0.),
-            "a strip seen for the first time moved"
+            "a strip with its first tab on top moved"
         );
 
         harness.update(&mut cx, |harness, cx| {

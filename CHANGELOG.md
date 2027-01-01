@@ -50,6 +50,10 @@ revision past it.
   tells the compositor which part of it is opaque. A window also stops
   presenting its unchanged last frame for a second after the pointer crossed a
   few controls.
+- A tab strip that opens with a tab past its edge on top scrolls to it. Only a
+  change of tab did that before, so a restored set of tabs opened with its
+  active tab out of sight. A strip that comes back after another view keeps the
+  position it was left at.
 - zbus was updated to 5.19.3 and 6.12.0, zvariant to 5.15.2 and zgvariant to
   2.1.0 for RUSTSEC-2026-0724, -0740, -0741, -0751 and -0752. A consumer running
   `cargo deny` updates them in its own lockfile with
