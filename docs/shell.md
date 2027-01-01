@@ -77,12 +77,14 @@ implementation wants a `&mut App` of its own to write settings with.
 
 Windows also runs programs where there is no desktop to show a window on: in a
 service's session, from a scheduled task of the `SYSTEM` account, and in the
-validation winget runs on a submitted package. `cx.open_window` fails there with
-`0x887A0022`, a resource that is not available now but may be later. An
+validation winget runs on a submitted package. `cx.open_window` fails there:
+either gpui found out at start-up and runs headless, or the swap chain is refused
+with `0x887A0022`, a resource that is not available now but may be later. An
 application that gives up on it exits at once, and winget marks the package.
 
-[`open_first_window`](../crates/rugpui-shell/src/first_window.rs) asks again every
-second for up to five minutes, and hands any other error back at once:
+[`open_first_window`](../crates/rugpui-shell/src/first_window.rs) takes gpui out of
+headless mode when it can and asks again every second for up to five minutes. Any
+other error is handed back at once:
 
 ```rust
 cx.spawn(async move |cx| {

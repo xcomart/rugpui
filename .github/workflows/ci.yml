@@ -98,8 +98,8 @@ jobs:
       # winget's validation starts an installed application: it has to go on
       # waiting instead of exiting. Nothing headless reaches the renderer this
       # depends on, so the gallery is run for real, by a scheduled task of the
-      # SYSTEM account. The error code in the log shows that the session was one
-      # without a desktop, so the step cannot pass for the wrong reason.
+      # SYSTEM account. The warning in the log shows that the launch did find
+      # itself without a desktop, so the step cannot pass for the wrong reason.
       - name: a launch without a desktop waits
         if: runner.os == 'Windows'
         timeout-minutes: 20
@@ -117,7 +117,7 @@ jobs:
           Get-Content $log
           Stop-ScheduledTask -TaskName no-desktop
           $running | Stop-Process -Force -ErrorAction SilentlyContinue
-          if (-not (Select-String -Path $log -SimpleMatch '0x887A0022' -Quiet)) { throw 'the session had a desktop, or the launch failed earlier' }
+          if (-not (Select-String -Path $log -SimpleMatch 'no desktop to open a window on' -Quiet)) { throw 'the session had a desktop, or the launch failed for another reason' }
           if (-not $running) { throw 'the launch gave up' }
 
   # What the next toolchain bump will bring, ahead of time: the same lints on

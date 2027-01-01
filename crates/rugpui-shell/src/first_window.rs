@@ -1,14 +1,19 @@
-//! Opening the first window in a session that has no desktop yet.
+//! Opening the first window in a session that has no desktop.
 //!
 //! Windows runs programs in sessions that cannot show a window: a service's, a
 //! scheduled task's of the `SYSTEM` account, and the one winget's validation
-//! starts an installed application in. Everything up to the window works there,
-//! and then the renderer's swap chain is refused with
-//! `DXGI_ERROR_NOT_CURRENTLY_AVAILABLE` — not available at the time of the call,
-//! but it may become available later. An application that takes the first answer
-//! as final is gone a second after its launch, with a panic for an exit code.
+//! starts an installed application in. Most programs never notice and sit there
+//! with a window nobody sees. gpui notices, in one of two places:
 //!
-//! [`open_first_window`] takes the error at its word and asks again:
+//! * At start-up, when the process's window station is not interactive. It then
+//!   starts headless, and every window it is asked for is an error.
+//! * At the window's swap chain, which the system refuses with
+//!   `DXGI_ERROR_NOT_CURRENTLY_AVAILABLE` — not available at the time of the
+//!   call, but it may become available later.
+//!
+//! An application that takes the first answer as final is gone a second after
+//! its launch, with a panic for an exit code. [`open_first_window`] stays and
+//! asks again:
 //!
 //! ```ignore
 //! cx.spawn(async move |cx| {
@@ -21,9 +26,9 @@
 //! .detach();
 //! ```
 //!
-//! Only that one error is waited out. Any other — a driver that cannot make a
-//! device, a display server that is not there — would be the same a second
-//! later, and is handed back at once.
+//! Only the want of a desktop is waited out. Any other error — a driver that
+//! cannot make a device, a display server that is not there — would be the same
+//! a second later, and is handed back at once.
 
 use std::time::Duration;
 
@@ -38,29 +43,33 @@ const RETRY_EVERY: Duration = Duration::from_secs(1);
 const GIVE_UP_AFTER: Duration = Duration::from_secs(5 * 60);
 
 /// Opens an application's first window, waiting up to five minutes for a
-/// session that has no desktop to put it on.
+/// desktop when the session has none to put it on.
 ///
 /// `open` is called once per attempt and has to start from scratch each time,
 /// because gpui keeps nothing of a window that failed to open. The error is the
 /// last attempt's.
 pub async fn open_first_window<V: 'static>(
     cx: &AsyncApp,
-    open: impl FnMut(&mut App) -> Task<Result<WindowHandle<V>>>,
+    mut open: impl FnMut(&mut App) -> Task<Result<WindowHandle<V>>>,
 ) -> Result<WindowHandle<V>> {
-    retry_while(cx, open, lacks_a_desktop).await
+    let attempt = async || {
+        reach_desktop(cx).await?;
+        cx.update(&mut open).await
+    };
+    retry_while(cx, attempt, lacks_a_desktop).await
 }
 
-/// [`open_first_window`], with the errors worth another attempt picked by
-/// `passing`.
-async fn retry_while<V: 'static>(
+/// Makes `attempt` until it succeeds, fails with an error `passing` does not
+/// expect to pass, or has been made for [`GIVE_UP_AFTER`].
+async fn retry_while<T>(
     cx: &AsyncApp,
-    mut open: impl FnMut(&mut App) -> Task<Result<WindowHandle<V>>>,
+    mut attempt: impl AsyncFnMut() -> Result<T>,
     passing: impl Fn(&anyhow::Error) -> bool,
-) -> Result<WindowHandle<V>> {
+) -> Result<T> {
     let mut waited = Duration::ZERO;
     loop {
-        let error = match cx.update(&mut open).await {
-            Ok(window) => return Ok(window),
+        let error = match attempt().await {
+            Ok(opened) => return Ok(opened),
             Err(error) => error,
         };
         if waited >= GIVE_UP_AFTER || !passing(&error) {
@@ -75,20 +84,60 @@ async fn retry_while<V: 'static>(
     }
 }
 
-/// Whether `error` is the swap chain being refused for want of a desktop.
 #[cfg(windows)]
-fn lacks_a_desktop(error: &anyhow::Error) -> bool {
+use windows_desktop::{lacks_a_desktop, reach_desktop};
+
+#[cfg(windows)]
+mod windows_desktop {
+    use std::fmt;
+
+    use anyhow::{Context as _, Result};
+    use gpui::{AsyncApp, GraphicalEnvironment, WindowingRequest};
     use windows::Win32::Graphics::Dxgi::DXGI_ERROR_NOT_CURRENTLY_AVAILABLE;
 
-    error.chain().any(|cause| {
-        cause
-            .downcast_ref::<windows::core::Error>()
-            .is_some_and(|error| error.code() == DXGI_ERROR_NOT_CURRENTLY_AVAILABLE)
-    })
+    /// Marks the error of a gpui that could not leave headless mode.
+    #[derive(Debug)]
+    pub(super) struct StillHeadless;
+
+    impl fmt::Display for StillHeadless {
+        fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            f.write_str("this session cannot show windows")
+        }
+    }
+
+    /// Takes gpui out of headless mode, if that is how it had to start. It does
+    /// not look again on its own.
+    pub(super) async fn reach_desktop(cx: &AsyncApp) -> Result<()> {
+        let connecting = cx.update(|cx| {
+            cx.graphical_environment().is_none().then(|| {
+                cx.request_windowing(WindowingRequest::Windowed(GraphicalEnvironment::detect()))
+            })
+        });
+        match connecting {
+            Some(connecting) => connecting.await.context(StillHeadless),
+            None => Ok(()),
+        }
+    }
+
+    /// Whether `error` is the want of a desktop, in either of its two forms.
+    pub(super) fn lacks_a_desktop(error: &anyhow::Error) -> bool {
+        error.is::<StillHeadless>()
+            || error.chain().any(|cause| {
+                cause
+                    .downcast_ref::<windows::core::Error>()
+                    .is_some_and(|error| error.code() == DXGI_ERROR_NOT_CURRENTLY_AVAILABLE)
+            })
+    }
 }
 
-/// No other platform starts an application without a desktop and offers it one
-/// later.
+/// Nothing to do: no other platform starts an application where a desktop may
+/// yet turn up.
+#[cfg(not(windows))]
+async fn reach_desktop(_: &AsyncApp) -> Result<()> {
+    Ok(())
+}
+
+/// Never, for the reason [`reach_desktop`] has nothing to do.
 #[cfg(not(windows))]
 fn lacks_a_desktop(_: &anyhow::Error) -> bool {
     false
@@ -96,100 +145,87 @@ fn lacks_a_desktop(_: &anyhow::Error) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use std::cell::Cell;
+    use std::cell::{Cell, RefCell};
     use std::rc::Rc;
 
-    use gpui::{
-        Context, IntoElement, Render, TestAppContext, Window, WindowOptions, div, prelude::*,
-    };
+    use gpui::TestAppContext;
 
     use super::*;
 
-    struct Blank;
-
-    impl Render for Blank {
-        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-            div()
-        }
+    /// A launch under way: how many attempts it has made, and how it ended.
+    #[derive(Clone, Default)]
+    struct Launch {
+        attempts: Rc<Cell<u64>>,
+        outcome: Rc<RefCell<Option<Result<(), String>>>>,
     }
 
-    /// Opens a window after `failures` attempts that fail, and returns how many
-    /// attempts were made so far along with the eventual answer.
-    #[allow(clippy::type_complexity)]
-    fn launch(
-        cx: &mut TestAppContext,
-        failures: usize,
-        passing: bool,
-    ) -> (Rc<Cell<usize>>, Rc<Cell<Option<Result<(), String>>>>) {
-        let attempts = Rc::new(Cell::new(0));
-        let answer = Rc::new(Cell::new(None));
+    /// Starts a launch whose first `failures` attempts fail, with an error that
+    /// is or is not expected to pass.
+    fn launch(cx: &mut TestAppContext, failures: u64, passing: bool) -> Launch {
+        let launch = Launch::default();
+        let Launch { attempts, outcome } = launch.clone();
         cx.update(|cx| {
-            let (attempts, answer) = (attempts.clone(), answer.clone());
             cx.spawn(async move |cx| {
-                let opened = retry_while(
-                    cx,
-                    |cx| {
-                        attempts.set(attempts.get() + 1);
-                        if attempts.get() <= failures {
-                            return Task::ready(Err(anyhow::Error::msg("no desktop")));
-                        }
-                        cx.open_window(WindowOptions::default(), |_, cx| cx.new(|_| Blank))
-                    },
-                    |_| passing,
-                )
-                .await;
-                answer.set(Some(opened.map(drop).map_err(|error| error.to_string())));
+                let attempt = async || {
+                    attempts.set(attempts.get() + 1);
+                    anyhow::ensure!(attempts.get() > failures, "no desktop");
+                    Ok(())
+                };
+                let opened = retry_while(cx, attempt, |_| passing).await;
+                *outcome.borrow_mut() = Some(opened.map_err(|error| error.to_string()));
             })
             .detach();
         });
         cx.run_until_parked();
-        (attempts, answer)
+        launch
+    }
+
+    /// Lets the time between two attempts go by.
+    fn wait(cx: &mut TestAppContext) {
+        cx.executor().advance_clock(RETRY_EVERY);
+        cx.run_until_parked();
     }
 
     #[gpui::test]
     fn a_window_that_opens_is_opened_once(cx: &mut TestAppContext) {
-        let (attempts, answer) = launch(cx, 0, true);
-        assert_eq!(answer.take(), Some(Ok(())));
-        assert_eq!(attempts.get(), 1);
-        assert_eq!(cx.windows().len(), 1);
+        let launch = launch(cx, 0, true);
+        assert_eq!(launch.outcome.take(), Some(Ok(())));
+        assert_eq!(launch.attempts.get(), 1);
     }
 
     #[gpui::test]
     fn a_launch_without_a_desktop_waits_for_one(cx: &mut TestAppContext) {
-        let (attempts, answer) = launch(cx, 3, true);
-        assert_eq!(attempts.get(), 1, "the second attempt did not wait");
-        assert_eq!(answer.take(), None, "the launch was given up");
+        let launch = launch(cx, 3, true);
+        assert_eq!(launch.attempts.get(), 1, "the second attempt did not wait");
+        assert_eq!(launch.outcome.take(), None, "the launch was given up");
 
         for _ in 0..3 {
-            cx.executor().advance_clock(RETRY_EVERY);
-            cx.run_until_parked();
+            wait(cx);
         }
-        assert_eq!(answer.take(), Some(Ok(())));
-        assert_eq!(attempts.get(), 4);
-        assert_eq!(cx.windows().len(), 1, "a failed attempt left a window");
+        assert_eq!(launch.outcome.take(), Some(Ok(())));
+        assert_eq!(launch.attempts.get(), 4);
     }
 
     #[gpui::test]
     fn an_error_that_will_not_pass_is_handed_back_at_once(cx: &mut TestAppContext) {
-        let (attempts, answer) = launch(cx, 3, false);
-        assert_eq!(answer.take(), Some(Err("no desktop".to_owned())));
-        assert_eq!(attempts.get(), 1);
+        let launch = launch(cx, 3, false);
+        assert_eq!(launch.outcome.take(), Some(Err("no desktop".to_owned())));
+        assert_eq!(launch.attempts.get(), 1);
     }
 
     #[gpui::test]
     fn a_desktop_that_never_comes_is_given_up_on(cx: &mut TestAppContext) {
-        let (attempts, answer) = launch(cx, usize::MAX, true);
+        let launch = launch(cx, u64::MAX, true);
         let rounds = GIVE_UP_AFTER.as_secs() / RETRY_EVERY.as_secs();
         for round in 0..rounds {
-            assert_eq!(answer.take(), None, "given up after {round} s");
-            cx.executor().advance_clock(RETRY_EVERY);
-            cx.run_until_parked();
+            assert_eq!(launch.outcome.take(), None, "given up after {round} s");
+            wait(cx);
         }
-        assert_eq!(answer.take(), Some(Err("no desktop".to_owned())));
-        assert_eq!(attempts.get() as u64, rounds + 1);
+        assert_eq!(launch.outcome.take(), Some(Err("no desktop".to_owned())));
+        assert_eq!(launch.attempts.get(), rounds + 1);
     }
 
-    /// Wrapped the way gpui's renderer wraps it, and told from its neighbors.
+    /// Both forms, wrapped the way they arrive, and told from their neighbors.
     #[cfg(windows)]
     #[test]
     fn only_a_missing_desktop_is_waited_out() {
@@ -202,6 +238,9 @@ mod tests {
                 .context("Creating DirectX resources")
                 .context("Creating DirectX renderer")
         };
+        let headless = anyhow::Error::msg("this process's window station is not interactive")
+            .context(windows_desktop::StillHeadless);
+        assert!(lacks_a_desktop(&headless));
         assert!(lacks_a_desktop(&refused(
             DXGI_ERROR_NOT_CURRENTLY_AVAILABLE
         )));
