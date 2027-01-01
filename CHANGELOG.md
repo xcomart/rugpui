@@ -50,9 +50,10 @@ revision past it.
   tells the compositor which part of it is opaque. A window also stops
   presenting its unchanged last frame for a second after the pointer crossed a
   few controls.
-- zbus was updated to 5.19.2 and 6.10.0 and zvariant to 5.15.2 for
-  RUSTSEC-2026-0724, -0740 and -0741. A consumer running `cargo deny` updates
-  them in its own lockfile with `cargo update -p zbus@5 -p zbus@6 -p zvariant@5`.
+- zbus was updated to 5.19.3 and 6.12.0, zvariant to 5.15.2 and zgvariant to
+  2.1.0 for RUSTSEC-2026-0724, -0740, -0741, -0751 and -0752. A consumer running
+  `cargo deny` updates them in its own lockfile with
+  `cargo update -p zbus@5 -p zbus@6 -p zvariant@5 -p zgvariant`.
 
 ## [0.1.20] - 2026-12-17
 
