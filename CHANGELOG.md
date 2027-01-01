@@ -9,6 +9,8 @@ revision past it.
 
 ## [Unreleased]
 
+## [0.1.21] - 2027-01-01
+
 ### Changed
 
 - gpui moved from a revision of Zed's monorepo to the published gpui 0.3.0, and
@@ -651,7 +653,8 @@ revision past it.
 - `rugpui-shell`: a NaN pane split ratio is refused.
 - rustls was updated to 0.23.46 for RUSTSEC-2026-0285, -0346, -0348 and -0349.
 
-[Unreleased]: https://github.com/xcomart/rugpui/compare/v0.1.20...dev
+[Unreleased]: https://github.com/xcomart/rugpui/compare/v0.1.21...dev
+[0.1.21]: https://github.com/xcomart/rugpui/compare/v0.1.20...v0.1.21
 [0.1.20]: https://github.com/xcomart/rugpui/compare/v0.1.19...v0.1.20
 [0.1.19]: https://github.com/xcomart/rugpui/compare/v0.1.18...v0.1.19
 [0.1.18]: https://github.com/xcomart/rugpui/compare/v0.1.17...v0.1.18
