@@ -458,7 +458,7 @@ impl<S: GridSource> GridView<S> {
                     let anchor = self.selection.anchor().map_or(row, |cell| cell.row);
                     self.selection
                         .replace_rows(anchor.min(row)..=anchor.max(row), columns);
-                } else if event.modifiers.secondary() {
+                } else if event.modifiers.secondary(cx) {
                     self.selection.add_rows(row..=row, columns);
                 } else {
                     self.selection.replace_rows(row..=row, columns);
@@ -467,7 +467,7 @@ impl<S: GridSource> GridView<S> {
             Hit::Cell(cell) => {
                 if event.modifiers.shift {
                     self.selection.extend_to(cell);
-                } else if event.modifiers.secondary() {
+                } else if event.modifiers.secondary(cx) {
                     self.selection.add(cell);
                 } else {
                     self.selection.replace(cell);
@@ -590,9 +590,9 @@ impl<S: GridSource> GridView<S> {
         cx.notify();
     }
 
-    pub(super) fn on_scroll_wheel(
+    pub(super) fn on_scroll(
         &mut self,
-        event: &ScrollWheelEvent,
+        event: &ScrollEvent,
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {

@@ -51,6 +51,7 @@ use gpui::{
 };
 use unicode_segmentation::UnicodeSegmentation;
 
+use crate::keys::key_binding;
 use crate::menu::{ContextMenu, MenuEntry};
 use crate::scale::{TextSize, scaled};
 use crate::theme::theme;
@@ -333,10 +334,10 @@ impl TextInput {
             KeyBinding::new("down", Down, Some(KEY_CONTEXT)),
             KeyBinding::new("shift-up", SelectUp, Some(KEY_CONTEXT)),
             KeyBinding::new("shift-down", SelectDown, Some(KEY_CONTEXT)),
-            KeyBinding::new(&format!("{modifier}-a"), SelectAll, Some(KEY_CONTEXT)),
-            KeyBinding::new(&format!("{modifier}-c"), Copy, Some(KEY_CONTEXT)),
-            KeyBinding::new(&format!("{modifier}-v"), Paste, Some(KEY_CONTEXT)),
-            KeyBinding::new(&format!("{modifier}-x"), Cut, Some(KEY_CONTEXT)),
+            key_binding(&format!("{modifier}-a"), SelectAll, Some(KEY_CONTEXT)),
+            key_binding(&format!("{modifier}-c"), Copy, Some(KEY_CONTEXT)),
+            key_binding(&format!("{modifier}-v"), Paste, Some(KEY_CONTEXT)),
+            key_binding(&format!("{modifier}-x"), Cut, Some(KEY_CONTEXT)),
         ];
 
         if cfg!(target_os = "macos") {
@@ -1353,14 +1354,6 @@ struct PrepaintState {
     origin: Point<Pixels>,
     /// A single-line field's horizontal scroll this frame, kept for the next.
     scroll_x: Pixels,
-}
-
-impl IntoElement for TextElement {
-    type Element = Self;
-
-    fn into_element(self) -> Self::Element {
-        self
-    }
 }
 
 impl Element for TextElement {

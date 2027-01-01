@@ -56,7 +56,8 @@ sequenceDiagram
     M->>S: set_strings(Box::new(Words), cx)
     M->>S: set_update_policy(Box::new(Policy), cx)
     M->>S: update::clean_leftovers() on the background executor
-    M->>G: cx.open_window(options, ..)
+    M->>S: open_first_window(cx, ..)
+    S->>G: cx.open_window(options, ..)
 ```
 
 `identity(cx)` answers from the gpui global and panics when `init` has not run —
@@ -71,6 +72,33 @@ logs a debug line: an application that does not offer "ignore this version"
 simply never suppresses anything. `set_ignored_release` takes the policy out of
 the global for the duration of the call and puts it back, because your
 implementation wants a `&mut App` of its own to write settings with.
+
+### A launch without a desktop
+
+Windows also runs programs where there is no desktop to show a window on: in a
+service's session, from a scheduled task of the `SYSTEM` account, and in the
+validation winget runs on a submitted package. `cx.open_window` fails there:
+either gpui found out at start-up and runs headless, or the swap chain is refused
+with `0x887A0022`, a resource that is not available now but may be later. An
+application that gives up on it exits at once, and winget marks the package.
+
+[`open_first_window`](../crates/rugpui-shell/src/first_window.rs) takes gpui out of
+headless mode when it can and asks again every second for up to five minutes. Any
+other error is handed back at once:
+
+```rust
+cx.spawn(async move |cx| {
+    rugpui_shell::open_first_window(cx, move |cx| {
+        cx.open_window(options(cx), |window, cx| cx.new(|cx| Workspace::new(window, cx)))
+    })
+    .await
+    .expect("failed to open the window");
+    cx.update(|cx| cx.activate(true));
+})
+.detach();
+```
+
+The closure runs once per attempt, so it builds its options afresh each time.
 
 ## The strings the shell looks up
 
@@ -181,8 +209,9 @@ The two strips carry fixed element ids — `window-controls-leading` and
 `window-controls-trailing` — so they render straight into the row: leading
 before whatever it starts with, trailing after whatever it ends with. Build
 `icons` with `rugpui_shell::window_control_icons()`, which is the four paths of
-[`WINDOW_CONTROL_ICONS`](../crates/rugpui-shell/src/icons.rs) in the shape
-`rugpui::WindowControlIcons` wants; see
+[`WINDOW_CONTROL_ICONS`](../crates/rugpui-shell/src/icons.rs) that go with the
+platform's look, in the shape `rugpui::WindowControlIcons` wants: the caption
+buttons of Windows there, and on Linux the round ones of KDE's Breeze. See
 [window-controls](./widgets/window-controls.md) for what the strip draws.
 
 ![A title bar row with a menu trigger, a title and caption buttons](./screenshots/shell/title-bar.png)
@@ -204,7 +233,7 @@ div().relative().size_full().children(
 ### Icons
 
 [`IconSet`](../crates/rugpui-shell/src/icons.rs) is a `gpui::AssetSource` over
-several `const` tables, searched in order, so this crate's four caption glyphs,
+several `const` tables, searched in order, so this crate's caption glyphs,
 the widget layer's disclosure marks and menu trigger, and your own icons stay
 three slices in the three crates they belong to:
 
@@ -646,7 +675,7 @@ executables are executed directly. Arguments are passed without shell expansion.
 The helper's process tests run on Linux and macOS without AppKit:
 
 ```sh
-rustc --edition=2024 --test vendor/gpui_macos/src/restart.rs -o /tmp/macos-restart-tests
+rustc --edition=2024 --test vendor/gpui_platform_macos/src/restart.rs -o /tmp/macos-restart-tests
 /tmp/macos-restart-tests
 ```
 

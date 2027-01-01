@@ -439,11 +439,12 @@ fn a_row_scrolled_out_of_sight_takes_its_field_with_it(cx: &mut TestAppContext) 
     cx.simulate_input("typed");
     assert_eq!(grid.read(&mut cx, |grid| grid.editing()), Some((0, 1)));
 
-    cx.simulate_event(gpui::ScrollWheelEvent {
+    cx.simulate_event(gpui::ScrollEvent {
         position: point(px(column_x(1)), px(row_y(2))),
         delta: gpui::ScrollDelta::Pixels(point(px(0.), px(-4_000.))),
         modifiers: Modifiers::none(),
         touch_phase: gpui::TouchPhase::Moved,
+        ..Default::default()
     });
     cx.run_until_parked();
 

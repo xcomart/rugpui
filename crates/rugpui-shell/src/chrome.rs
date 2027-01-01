@@ -37,6 +37,7 @@ use gpui::{
 use rugpui::{WindowControlIcons, WindowControls, window_controls};
 use serde::{Deserialize, Serialize};
 
+mod frame_shadow;
 mod rounded_clip;
 use rounded_clip::RoundedClip;
 
@@ -275,11 +276,20 @@ fn window_shadow(active: bool) -> gpui::BoxShadow {
 /// the corners without reserving a background-colored rim. The shadow is drawn
 /// only outside the frame, and the outline is deferred above dialog backdrops.
 /// Tiled edges have no border or rounding. Windows and macOS use native frames.
+///
+/// All of it is painted again on every frame, so what the frame adds has to
+/// stay small next to the window itself: see [`frame_shadow`].
 pub fn render_client_frame(content: Div, tiling: gpui::Tiling, border: Hsla, active: bool) -> Div {
-    let shadow = frame_shape(div().absolute().inset_0(), tiling, 0.)
-        .when(!tiling.is_tiled(), |frame| {
-            frame.shadow(vec![window_shadow(active)])
-        });
+    let shadow = (!tiling.is_tiled()).then(|| {
+        gpui::canvas(
+            |_, _, _| (),
+            move |frame, _, window, _| {
+                frame_shadow::paint_frame_shadow(frame, &window_shadow(active), window);
+            },
+        )
+        .absolute()
+        .inset_0()
+    });
     let content = RoundedClip::new(
         frame_shape(
             content
@@ -298,7 +308,7 @@ pub fn render_client_frame(content: Div, tiling: gpui::Tiling, border: Hsla, act
     let frame = div()
         .size_full()
         .relative()
-        .child(RoundedClip::shadow(shadow, tiling))
+        .children(shadow)
         .child(content)
         .child(gpui::deferred(outline).with_priority(usize::MAX));
 

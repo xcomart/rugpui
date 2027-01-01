@@ -9,6 +9,74 @@ revision past it.
 
 ## [Unreleased]
 
+## [0.1.21] - 2027-01-01
+
+### Changed
+
+- gpui moved from a revision of Zed's monorepo to the published gpui 0.3.0, and
+  its layout engine to taffy 0.16. Every patch was carried over. Consumers:
+  - Take `gpui` and `gpui_platform` from crates.io at `=0.3.0`, and give the
+    patched crates in `[patch.crates-io]` under their new names: `gpui`,
+    `gpui_platform_linux`, `gpui_platform_macos` and `gpui_platform_windows`.
+  - Build with Rust 1.100, which is what CI uses now. gpui 0.3.0 does not
+    compile with 1.98.
+  - macOS 12 is the oldest system gpui runs on, so raise
+    `LSMinimumSystemVersion` to match.
+  - `App::open_window` answers with a task. Await it, or detach it: dropping it
+    cancels the window.
+  - `ScrollWheelEvent` is `ScrollEvent` and `on_scroll_wheel` is `on_scroll`.
+    `Modifiers::secondary` and `Modifiers::secondary_key` take the `App`.
+  - An element is its own `IntoElement`, so remove the hand-written impls.
+  - `KeyBinding::new` takes a `'static` chord. `rugpui::key_binding` takes one
+    put together at start-up.
+  - A child with `h_full()` or `size_full()` no longer takes its height from a
+    row that is sized by its content. Use `self_stretch()` there.
+- Text wraps by the Unicode line breaking rules, so a word stays with the
+  bracket after it.
+- On Linux a self-drawn title bar has the round window buttons of KDE's Breeze
+  instead of the wide cells of Windows. Windows keeps its own. Consumers: nothing
+  to change for one that takes `rugpui_shell::window_control_icons()`; with icons
+  of your own, see `WindowControlStyle`.
+- On Linux a window opens Vulkan or OpenGL, whichever it ends up drawing with,
+  rather than both. There are at most eight worker threads, and they share two
+  malloc arenas. Together that saves 10 to 50 MB of memory, the most where
+  Vulkan works. The GPU picked is the same, and `GPUI_DEVICE_ID` and
+  `MALLOC_ARENA_MAX` still have the last word.
+
+### Added
+
+- `rugpui::WindowControlStyle`, `WindowControls::style` and
+  `rugpui_shell::window_control_icons_for` draw the window buttons in a given look.
+- `rugpui::key_binding` binds a chord that is only known at run time.
+- `rugpui_shell::open_first_window` opens an application's first window and, where
+  Windows has no desktop to put it on, tries again every second for up to five
+  minutes instead of failing. Consumers: wrap the `open_window` call of the
+  launch in it, or the application still exits at once in such a session, which
+  winget's validation reports as `Validation-Executable-Error`.
+
+### Fixed
+
+- Nested columns no longer multiply the cost of a layout. gpui's layout engine
+  forgot a child's size between the two times a column asks for it, so every
+  level of nesting doubled the work inside: a settings form took longer to lay
+  out than the rest of its frame, on every frame the pointer moved.
+- A window with client-side decorations draws its rounded corners and its shadow
+  without filling the area of the whole window once for every pixel row of a
+  corner. What it looks like is unchanged.
+- Dragging a window on Linux no longer redraws it. On X11 every step of a drag
+  laid out and painted a full frame; on Wayland a client-decorated window now
+  tells the compositor which part of it is opaque. A window also stops
+  presenting its unchanged last frame for a second after the pointer crossed a
+  few controls.
+- A tab strip that opens with a tab past its edge on top scrolls to it. Only a
+  change of tab did that before, so a restored set of tabs opened with its
+  active tab out of sight. A strip that comes back after another view keeps the
+  position it was left at.
+- zbus was updated to 5.19.3 and 6.12.0, zvariant to 5.15.2 and zgvariant to
+  2.1.0 for RUSTSEC-2026-0724, -0740, -0741, -0751 and -0752. A consumer running
+  `cargo deny` updates them in its own lockfile with
+  `cargo update -p zbus@5 -p zbus@6 -p zvariant@5 -p zgvariant`.
+
 ## [0.1.20] - 2026-12-17
 
 ### Added
@@ -585,7 +653,8 @@ revision past it.
 - `rugpui-shell`: a NaN pane split ratio is refused.
 - rustls was updated to 0.23.46 for RUSTSEC-2026-0285, -0346, -0348 and -0349.
 
-[Unreleased]: https://github.com/xcomart/rugpui/compare/v0.1.20...dev
+[Unreleased]: https://github.com/xcomart/rugpui/compare/v0.1.21...dev
+[0.1.21]: https://github.com/xcomart/rugpui/compare/v0.1.20...v0.1.21
 [0.1.20]: https://github.com/xcomart/rugpui/compare/v0.1.19...v0.1.20
 [0.1.19]: https://github.com/xcomart/rugpui/compare/v0.1.18...v0.1.19
 [0.1.18]: https://github.com/xcomart/rugpui/compare/v0.1.17...v0.1.18

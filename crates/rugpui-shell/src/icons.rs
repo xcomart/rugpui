@@ -20,9 +20,9 @@
 //!
 //! # What is here and what is the application's
 //!
-//! Only [`WINDOW_CONTROL_ICONS`]: the four caption glyphs a self-drawn title
-//! bar needs, which are the same four files in every application that draws
-//! one. Everything else an application draws — its own mark, its toolbar, the
+//! Only [`WINDOW_CONTROL_ICONS`]: the caption glyphs a self-drawn title bar
+//! needs, four for each look it can have, which are the same files in every
+//! application that draws one. Everything else an application draws — its own mark, its toolbar, the
 //! glyphs of whatever it shows in a tree — belongs to that application, whose
 //! table concatenates this one. So does [`rugpui::ICONS`], the disclosure
 //! marks and menu trigger the widget layer draws with; a set that leaves it
@@ -36,6 +36,7 @@
 use std::borrow::Cow;
 
 use gpui::{AssetSource, Hsla, Pixels, Result, SharedString, Styled, Svg, svg};
+use rugpui::{WindowControlIcons, WindowControlStyle};
 
 /// A self-drawn title bar's minimize button.
 ///
@@ -66,11 +67,31 @@ pub const WINDOW_RESTORE: &str = "icons/window-restore.svg";
 /// A self-drawn title bar's close button.
 pub const WINDOW_CLOSE: &str = "icons/window-close.svg";
 
-/// The four caption glyphs, paired with the bytes an [`IconSet`] hands back for
-/// them.
+/// The minimize button of [`WindowControlStyle::Breeze`].
+///
+/// The four glyphs of that look are marks of one thin line in the proportions of
+/// KDE's: the box is the disc behind the glyph, painted 18 px large, and the
+/// mark stands ten of those wide in the middle of it. Minimize points down and
+/// maximize up, and a maximized window shows a diamond.
+pub const WINDOW_MINIMIZE_BREEZE: &str = "icons/window-minimize-breeze.svg";
+
+/// The maximize button of [`WindowControlStyle::Breeze`]. See
+/// [`WINDOW_MINIMIZE_BREEZE`].
+pub const WINDOW_MAXIMIZE_BREEZE: &str = "icons/window-maximize-breeze.svg";
+
+/// The same button while the window *is* maximized. See
+/// [`WINDOW_MINIMIZE_BREEZE`].
+pub const WINDOW_RESTORE_BREEZE: &str = "icons/window-restore-breeze.svg";
+
+/// The close button of [`WindowControlStyle::Breeze`]. See
+/// [`WINDOW_MINIMIZE_BREEZE`].
+pub const WINDOW_CLOSE_BREEZE: &str = "icons/window-close-breeze.svg";
+
+/// The caption glyphs of both looks, paired with the bytes an [`IconSet`] hands
+/// back for them.
 ///
 /// An application concatenates this into its own table rather than copying the
-/// four files: see the module docs.
+/// files: see the module docs.
 pub const WINDOW_CONTROL_ICONS: &[(&str, &[u8])] = &[
     (
         WINDOW_MINIMIZE,
@@ -88,16 +109,46 @@ pub const WINDOW_CONTROL_ICONS: &[(&str, &[u8])] = &[
         WINDOW_CLOSE,
         include_bytes!("../assets/icons/window-close.svg"),
     ),
+    (
+        WINDOW_MINIMIZE_BREEZE,
+        include_bytes!("../assets/icons/window-minimize-breeze.svg"),
+    ),
+    (
+        WINDOW_MAXIMIZE_BREEZE,
+        include_bytes!("../assets/icons/window-maximize-breeze.svg"),
+    ),
+    (
+        WINDOW_RESTORE_BREEZE,
+        include_bytes!("../assets/icons/window-restore-breeze.svg"),
+    ),
+    (
+        WINDOW_CLOSE_BREEZE,
+        include_bytes!("../assets/icons/window-close-breeze.svg"),
+    ),
 ];
 
-/// The four caption glyphs as [`rugpui::WindowControlIcons`], which is the shape
+/// The caption glyphs of this platform's own look, in the shape
 /// [`crate::window_control_strips`] wants them in.
-pub fn window_control_icons() -> rugpui::WindowControlIcons {
-    rugpui::WindowControlIcons {
-        minimize: WINDOW_MINIMIZE.into(),
-        maximize: WINDOW_MAXIMIZE.into(),
-        restore: WINDOW_RESTORE.into(),
-        close: WINDOW_CLOSE.into(),
+pub fn window_control_icons() -> WindowControlIcons {
+    window_control_icons_for(WindowControlStyle::native())
+}
+
+/// The caption glyphs that go with `style`, for a strip that is given a look of
+/// its own through [`rugpui::WindowControls::style`].
+pub fn window_control_icons_for(style: WindowControlStyle) -> WindowControlIcons {
+    match style {
+        WindowControlStyle::Windows => WindowControlIcons {
+            minimize: WINDOW_MINIMIZE.into(),
+            maximize: WINDOW_MAXIMIZE.into(),
+            restore: WINDOW_RESTORE.into(),
+            close: WINDOW_CLOSE.into(),
+        },
+        WindowControlStyle::Breeze => WindowControlIcons {
+            minimize: WINDOW_MINIMIZE_BREEZE.into(),
+            maximize: WINDOW_MAXIMIZE_BREEZE.into(),
+            restore: WINDOW_RESTORE_BREEZE.into(),
+            close: WINDOW_CLOSE_BREEZE.into(),
+        },
     }
 }
 
@@ -201,7 +252,7 @@ mod tests {
     #[test]
     fn listing_returns_the_whole_set() {
         assert_eq!(SET.list("icons/").unwrap().len(), SET.len());
-        assert_eq!(SET.len(), 4);
+        assert_eq!(SET.len(), WINDOW_CONTROL_ICONS.len());
         assert!(!SET.is_empty());
         assert!(IconSet::new(&[]).is_empty());
     }
@@ -211,7 +262,7 @@ mod tests {
         const OWN: &[(&str, &[u8])] = &[("icons/app-icon.svg", b"<svg/>")];
         let set = IconSet::new(&[WINDOW_CONTROL_ICONS, OWN]);
 
-        assert_eq!(set.len(), 5);
+        assert_eq!(set.len(), WINDOW_CONTROL_ICONS.len() + 1);
         assert!(
             set.load("icons/app-icon.svg")
                 .expect("loading cannot fail")
@@ -238,17 +289,22 @@ mod tests {
                 "{path} is not in the set"
             );
         }
-        assert_eq!(set.len(), rugpui::ICONS.len() + 5);
+        assert_eq!(
+            set.len(),
+            rugpui::ICONS.len() + WINDOW_CONTROL_ICONS.len() + 1
+        );
     }
 
     #[test]
     fn the_caption_strip_is_handed_the_four_paths_the_set_answers_to() {
-        let icons = window_control_icons();
-        for path in [icons.minimize, icons.maximize, icons.restore, icons.close] {
-            assert!(
-                SET.load(&path).expect("loading cannot fail").is_some(),
-                "{path} is not in the set"
-            );
+        for style in [WindowControlStyle::Windows, WindowControlStyle::Breeze] {
+            let icons = window_control_icons_for(style);
+            for path in [icons.minimize, icons.maximize, icons.restore, icons.close] {
+                assert!(
+                    SET.load(&path).expect("loading cannot fail").is_some(),
+                    "{path} is not in the set"
+                );
+            }
         }
     }
 }

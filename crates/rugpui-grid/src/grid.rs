@@ -141,10 +141,11 @@ use gpui::{
     AnyElement, App, Bounds, ClickEvent, ClipboardItem, Context, CursorStyle, DragMoveEvent,
     ElementId, Entity, EventEmitter, FocusHandle, Focusable, Font, Hsla, IsZero, KeyBinding,
     KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point,
-    ScrollHandle, ScrollStrategy, ScrollWheelEvent, SharedString, Size, Subscription, TextRun,
+    ScrollEvent, ScrollHandle, ScrollStrategy, SharedString, Size, Subscription, TextRun,
     UniformListScrollHandle, Window, actions, canvas, div, point, prelude::*, px, size,
     uniform_list,
 };
+use rugpui::key_binding;
 use rugpui::scrollbar::{
     DraggedThumb, Scrollbar, ScrollbarAxis, ScrollbarState, hide_later, hide_now, scroll_to,
     scrolled,
@@ -417,14 +418,14 @@ pub fn init(cx: &mut App) {
         KeyBinding::new("shift-right", ExtendRight, Some(KEY_CONTEXT)),
         KeyBinding::new("home", MoveRowStart, Some(KEY_CONTEXT)),
         KeyBinding::new("end", MoveRowEnd, Some(KEY_CONTEXT)),
-        KeyBinding::new(&format!("{modifier}-home"), MoveFirst, Some(KEY_CONTEXT)),
-        KeyBinding::new(&format!("{modifier}-end"), MoveLast, Some(KEY_CONTEXT)),
+        key_binding(&format!("{modifier}-home"), MoveFirst, Some(KEY_CONTEXT)),
+        key_binding(&format!("{modifier}-end"), MoveLast, Some(KEY_CONTEXT)),
         KeyBinding::new("pageup", PageUp, Some(KEY_CONTEXT)),
         KeyBinding::new("pagedown", PageDown, Some(KEY_CONTEXT)),
         KeyBinding::new("shift-pageup", ExtendPageUp, Some(KEY_CONTEXT)),
         KeyBinding::new("shift-pagedown", ExtendPageDown, Some(KEY_CONTEXT)),
-        KeyBinding::new(&format!("{modifier}-a"), SelectAll, Some(KEY_CONTEXT)),
-        KeyBinding::new(&format!("{modifier}-c"), CopyCells, Some(KEY_CONTEXT)),
+        key_binding(&format!("{modifier}-a"), SelectAll, Some(KEY_CONTEXT)),
+        key_binding(&format!("{modifier}-c"), CopyCells, Some(KEY_CONTEXT)),
         KeyBinding::new("enter", Activate, Some(KEY_CONTEXT)),
         KeyBinding::new("escape", CancelEdit, Some(EDITOR_KEY_CONTEXT)),
         KeyBinding::new("tab", EditNext, Some(EDITOR_KEY_CONTEXT)),
@@ -436,7 +437,7 @@ pub fn init(cx: &mut App) {
         // whatever they reached before.
         KeyBinding::new("delete", RequestDelete, Some(KEY_CONTEXT)),
         KeyBinding::new("f2", RequestEdit, Some(KEY_CONTEXT)),
-        KeyBinding::new(&format!("{modifier}-v"), RequestPaste, Some(KEY_CONTEXT)),
+        key_binding(&format!("{modifier}-v"), RequestPaste, Some(KEY_CONTEXT)),
     ]);
     // On macOS the key labeled Delete sends `backspace`, as the tab strip
     // notes for its own Delete; the forward-delete key is `fn` plus it.

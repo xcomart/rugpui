@@ -7,49 +7,47 @@ members = ["crates/*"]
 # beside the patch table below.
 exclude = [
     "vendor/gpui",
-    "vendor/gpui_linux",
-    "vendor/gpui_macos",
-    "vendor/gpui_windows",
+    "vendor/gpui_platform_linux",
+    "vendor/gpui_platform_macos",
+    "vendor/gpui_platform_windows",
     "vendor/unicode-width",
 ]
 
-# gpui comes from a pinned revision of Zed's monorepo rather than from
-# crates.io. 0.2.2 is still the newest published version and it predates the
-# split of the crate into a platform-independent core (`gpui`), a façade that
-# picks a backend at compile time (`gpui_platform`) and the backends themselves
-# (`gpui_linux`, `gpui_macos`, `gpui_windows`) — a split every API in this
-# repository is written against, so there is no release to fall back to. A
-# revision, never a branch: the monorepo's main moves several times a day, and a
-# floating dependency would make two checkouts of this repository build
-# different widgets.
+# gpui comes from crates.io at an exact version. A gpui release is a set of
+# crates that name each other exactly: a platform-independent core (`gpui`), a
+# façade that picks a backend at compile time (`gpui_platform`) and the backends
+# themselves (`gpui_platform_linux`, `gpui_platform_macos`,
+# `gpui_platform_windows`). Exact here too, because the patches below are written
+# against one release and a newer one has to be moved to on purpose.
 #
-# Zed has no answer of its own for the patches listed below, so the crates
-# that need one are vendored under `vendor/` and patched back over the git
-# source by the `[patch."https://github.com/zed-industries/zed"]` table. Each
-# vendored copy is the upstream directory with its manifest flattened —
-# `workspace = true` resolved to concrete specifications, sibling crates
-# repointed at this same revision, examples and dev-dependencies dropped — and
-# every change to the code marked `RULOGMAN PATCH`, so diffing a vendored crate
-# against upstream at this revision shows the whole of what we carry. The marker
-# keeps the name of the project the trees were first grown in. This repository
-# is now their single origin: the applications that used to hold copies of their
-# own take them from here, so a fix made once is a fix everywhere. Nothing here
-# is specific to any one of those applications, and nothing here may become so.
+# Upstream has no answer of its own for the patches listed below, so the crates
+# that need one are vendored under `vendor/` and patched back over the published
+# ones by the `[patch.crates-io]` table. Each vendored copy is the published
+# crate with its manifest trimmed — examples, tests, benches and
+# dev-dependencies dropped — and every change to the code marked `RULOGMAN
+# PATCH`, so diffing a vendored crate against upstream at this version shows the
+# whole of what we carry. The marker keeps the name of the project the trees were
+# first grown in. This repository is now their single origin: the applications
+# that used to hold copies of their own take them from here, so a fix made once
+# is a fix everywhere. Nothing here is specific to any one of those
+# applications, and nothing here may become so.
 #
 #   * `gpui/src/scene.rs` and `gpui/src/window.rs` — disjoint content clip
 #     regions, inherited by deferred overlays and cached draws. The shell uses
 #     pixel-row strips to clip rounded window corners without adding padding.
 #     Shadow clipping and culling include the shader's full blur extent.
 #     GPU primitive layouts and the platform renderers remain unchanged, and
-#     must stay so: `gpui_apple`, taken from git unpatched, generates the Metal
-#     shader bindings from the *upstream* `gpui/src/scene.rs` and its
-#     neighbors, not from the vendored copies.
+#     must stay so: `gpui_platform_apple`, taken from crates.io unpatched,
+#     generates the Metal shader bindings from the *upstream*
+#     `gpui/src/scene.rs` and its neighbors, not from the vendored copies.
+#     A primitive becomes one piece per region it shows in, except that rows it
+#     shows equally wide stay one piece.
 #   * `gpui/src/tab_stop.rs`, `gpui/src/window.rs` and
 #     `gpui/src/elements/div.rs` — modal focus traps, replayed with cached
 #     tab stops, and default Tab traversal for forms without host bindings.
 #     Background controls remain in the frame but are skipped by traversal.
-#   * `gpui/src/platform.rs`, `gpui/src/window.rs`, `gpui_macos/src/window.rs`,
-#     `gpui_windows/src/window.rs` and `gpui_windows/src/events.rs` —
+#   * `gpui/src/platform.rs`, `gpui/src/window.rs`, `gpui_platform_macos/src/window.rs`,
+#     `gpui_platform_windows/src/window.rs` and `gpui_platform_windows/src/events.rs` —
 #     `set_titlebar_transparent`, which moves an open window between the
 #     caption the platform draws and the one the app draws. gpui settles that
 #     at window creation and offers no way back; an application that offers it
@@ -60,24 +58,51 @@ exclude = [
 #     On Windows the window procedure in `events.rs` reads the caption flag
 #     on every frame message, so the flag becomes a `Cell` it reads through,
 #     and `notify_frame_changed` makes the system recompute the frame.
-#   * `gpui_linux/src/linux/x11/window.rs` — `is_transparent` ignores
+#   * `gpui_platform_linux/src/linux/x11/window.rs` — `is_transparent` ignores
 #     client-side decorations, unlike its Wayland counterpart, so the
 #     transparent shadow band around a self-decorated window composited as
 #     solid black.
-#   * `gpui_linux/src/linux/x11/window.rs` — the X11 backend has no counterpart
+#   * `gpui_platform_linux/src/linux/x11/window.rs` — the X11 backend has no counterpart
 #     to the Wayland one's `org_kde_kwin_blur`, so a blurred background
 #     appearance did nothing on KDE X11; `update_blur_region` keeps KWin's
 #     `_KDE_NET_WM_BLUR_BEHIND_REGION` in step with the window.
-#   * `gpui_linux/src/linux/x11/window.rs` and
-#     `gpui_linux/src/linux/wayland/window.rs` — `set_input_region` on X11,
+#   * `gpui_platform_linux/src/linux/x11/window.rs` and
+#     `gpui_platform_linux/src/linux/wayland/window.rs` — `set_input_region` on X11,
 #     through the input shape of the X Shape extension (the vendored manifest
 #     turns on x11rb's `shape` feature for it), and on both backends a region
 #     the window already has is not sent again. The shell narrows the pointer
 #     to the resize grip around a client-decorated window and restates it on
 #     every frame; upstream implements the region on Wayland only, where each
 #     call also commits the surface.
+#   * `gpui_platform_linux/src/linux/wayland/window.rs` — a client-decorated window
+#     tells the compositor which part of it is opaque: everything inside the
+#     outline but the rounded corners. Upstream declares nothing for such a
+#     window, so the compositor blends all of it with what lies behind on every
+#     frame of a drag. The region is committed with the buffer it describes.
+#   * `gpui_platform_linux/src/linux/gpu_context.rs`, called from
+#     `gpui_platform_linux/src/linux/wayland/window.rs` and
+#     `gpui_platform_linux/src/linux/x11/window.rs` and declared in
+#     `gpui_platform_linux/src/linux.rs` — one graphics API instead of two.
+#     Upstream opens Vulkan and OpenGL together to choose an adapter and keeps
+#     both open, which leaves the drivers of the unused one in memory. Each is
+#     opened by itself here, in the order upstream ranks them, so the adapter
+#     picked is the same.
+#   * `gpui_platform_linux/src/linux/dispatcher.rs` — at most eight worker
+#     threads rather than one per CPU, and two malloc arenas instead of one for
+#     nearly every one of them. What a worker frees in its own arena the rest of
+#     the process cannot use.
+#   * `gpui/src/window.rs`, `gpui/src/platform/test/window.rs` and
+#     `gpui_platform_linux/src/linux/x11/window.rs` — moving a window does not redraw
+#     it. X11 reports a move and a resize with the same event, and either one
+#     laid out and painted a full frame, once for every step of a drag.
+#     `Window::moved` still tells the bounds observers; the test window grows
+#     `simulate_move` to check it.
+#   * `gpui/src/window.rs` — no sustained presentation on Linux. After frequent
+#     input upstream presents the unchanged last frame over and over for a
+#     second, to keep a variable-rate display from slowing down; there it only
+#     kept the GPU busy after the pointer had crossed a few controls.
 #   * `gpui/src/platform.rs`, `gpui/src/window.rs` and
-#     `gpui_linux/src/linux/x11/window.rs` — `WindowOptions::client_inset`,
+#     `gpui_platform_linux/src/linux/x11/window.rs` — `WindowOptions::client_inset`,
 #     the inset a client-decorated window will set. X11 creates the window
 #     that much larger than its bounds and sets `_GTK_FRAME_EXTENTS` before
 #     mapping it, as GTK does. Extents that only arrive with the first frame
@@ -86,7 +111,7 @@ exclude = [
 #     smaller on every launch there. The same file holds `window_min_size` to
 #     the visible window, as Wayland's window geometry does: the size hint is
 #     scaled to device pixels and carries those extents.
-#   * `gpui/src/platform.rs`, `gpui/src/app.rs` and `gpui_macos/src/platform.rs`
+#   * `gpui/src/platform.rs`, `gpui/src/app.rs` and `gpui_platform_macos/src/platform.rs`
 #     — `on_service_request`, which is the other half of `on_open_urls`. macOS
 #     lets a bundle declare entries under `NSServices` that appear in the
 #     Finder's *Services* submenu and in every application's own menu, so that
@@ -97,8 +122,8 @@ exclude = [
 #     half itself: the provider has to be registered on `NSApplication` before
 #     the run loop starts, which is inside `Platform::run`. The core carries a
 #     defaulted trait method so the other three backends stay untouched.
-#   * `gpui/src/platform.rs`, `gpui/src/app.rs`, `gpui_linux/src/linux/platform.rs`,
-#     `gpui_macos/src/platform.rs` and `gpui_windows/src/platform.rs` —
+#   * `gpui/src/platform.rs`, `gpui/src/app.rs`, `gpui_platform_linux/src/linux/platform.rs`,
+#     `gpui_platform_macos/src/platform.rs` and `gpui_platform_windows/src/platform.rs` —
 #     `App::prompt_for_paths_in`, an open-file prompt that starts in a folder
 #     the application names. Upstream gives a save prompt a starting folder and
 #     an open prompt none, so "add a template" opened wherever the platform
@@ -110,7 +135,7 @@ exclude = [
 #     The folder is set exactly the way each backend's own save prompt sets
 #     one: the portal's `current_folder`, the panel's `directoryURL`, the
 #     dialog's `SetFolder`.
-#   * `gpui_macos/src/window.rs` — on macOS 26 (Tahoe) Liquid Glass rebuilt the
+#   * `gpui_platform_macos/src/window.rs` — on macOS 26 (Tahoe) Liquid Glass rebuilt the
 #     private layer tree underneath `NSVisualEffectView`, and the sublayers
 #     gpui strips the material's tint from are no longer the ones drawing it, so
 #     a blurred window there is see-through over an unblurred backdrop. From 26
@@ -119,8 +144,8 @@ exclude = [
 #     moved the effect view to a material that still blurs on macOS 27
 #     (zed#65361), untested there on 26; drop this hunk once a blurred window
 #     is confirmed on 26 without it.
-#   * `gpui_macos/src/platform.rs`, `gpui_macos/src/restart.rs` and the
-#     `mod` line for it in `gpui_macos/src/gpui_macos.rs` — after an update,
+#   * `gpui_platform_macos/src/platform.rs`, `gpui_platform_macos/src/restart.rs` and the
+#     `mod` line for it in `gpui_platform_macos/src/gpui_platform_macos.rs` — after an update,
 #     wait for the old process and request a new instance of the exact bundle
 #     with `open -n -a`. Retry transient LaunchServices failures and detach the
 #     helper's streams and working directory from the exiting app.
@@ -146,20 +171,25 @@ exclude = [
 #     handlers, so reverse-order bubbling lets a wheel handler consume the event
 #     before the default offset update. Used by smooth form scrolling.
 #
-#   * `gpui_windows/src/window.rs` and `gpui_windows/src/events.rs` — a window
+#   * `gpui_platform_windows/src/window.rs` and `gpui_platform_windows/src/events.rs` — a window
 #     opens without Direct Manipulation when the system cannot create it, rather
 #     than failing to open at all. Wine answers `E_NOTIMPL`, which made the
 #     Windows builds impossible to run there; touchpad scrolling and pinch then
 #     fall back to the plain wheel messages.
-#   * `gpui_windows/src/direct_write.rs` — fonts resolve through the
+#   * `gpui_platform_windows/src/direct_write.rs` — fonts resolve through the
 #     collection's family lookup when it has no font set. Wine answers
 #     `E_NOTIMPL` to `IDWriteFontCollection1::GetFontSet`, so no font, not even
 #     the system UI one, resolved and the first text layout panicked.
 #
-# `gpui_platform` is taken from git unpatched — it is a hundred lines of
+# `gpui_platform` is taken from crates.io unpatched — it is a hundred lines of
 # `cfg`-directed re-exports — but a consumer still has to name it in its own
-# dependency table at this same revision, because it is what resolves
-# `gpui_linux` and friends.
+# dependency table at this same version, because it is what resolves
+# `gpui_platform_linux` and friends.
+#
+# A node's measurements used to need a patched `taffy` as well, whose cache let
+# two sizes evict each other so that every level of nested columns doubled the
+# work below it. The `taffy` this gpui takes keeps both, and
+# `crates/rugpui/tests/nested_layout.rs` fails if one ever stops doing so.
 #
 # `vendor/unicode-width` is the odd one out: nothing in this workspace uses it,
 # which is why it is only excluded and not patched here. It narrows the handful
@@ -168,20 +198,20 @@ exclude = [
 # repository through `[patch.crates-io]` at the same revision as everything
 # else, rather than carrying a fifth copy of a vendored tree.
 #
-# Moving the revision forward means re-flattening the manifests and replaying
-# the marked hunks. Delete a hunk, and then the vendored crate once it holds
-# none, whenever upstream grows its own answer. `scripts/vendor_check.py`
-# diffs `vendor/` against upstream at the revision below and fails on any
-# change without a `RULOGMAN PATCH` marker, or in a file this list does not
-# name; run it after touching either.
-[patch."https://github.com/zed-industries/zed"]
+# Moving the version forward means taking the published crates again and
+# replaying the marked hunks. Delete a hunk, and then the vendored crate once it
+# holds none, whenever upstream grows its own answer. `scripts/vendor_check.py`
+# diffs `vendor/` against upstream at the version below and fails on any change
+# without a `RULOGMAN PATCH` marker, or in a file this list does not name; run it
+# after touching either.
+[patch.crates-io]
 gpui = { path = "vendor/gpui" }
-gpui_linux = { path = "vendor/gpui_linux" }
-gpui_macos = { path = "vendor/gpui_macos" }
-gpui_windows = { path = "vendor/gpui_windows" }
+gpui_platform_linux = { path = "vendor/gpui_platform_linux" }
+gpui_platform_macos = { path = "vendor/gpui_platform_macos" }
+gpui_platform_windows = { path = "vendor/gpui_platform_windows" }
 
 [workspace.package]
-version = "0.1.20"
+version = "0.1.21"
 edition = "2024"
 license = "MIT"
 authors = ["rugpui contributors"]
@@ -278,38 +308,36 @@ ring = "0.17"
 #
 # `windows` is what the caption module pins the native title bar to the app
 # theme with, at the version gpui already links (0.62) so the bindings are
-# shared rather than duplicated in the tree; `raw-window-handle` is how gpui
-# hands out the `HWND` it needs. `windows-registry` is the one registry
+# shared rather than duplicated in the tree, which is also what lets
+# `first_window` read the error code out of gpui's own errors;
+# `raw-window-handle` is how gpui hands out the `HWND` the caption needs. `windows-registry` is the one registry
 # consumer: after a self-update the shell corrects the `DisplayVersion` in the
 # uninstall entry an Inno Setup installer wrote, so that winget still recognizes
 # the installed copy.
-windows = { version = "0.62", features = ["Win32_Graphics_Dwm"] }
+windows = { version = "0.62", features = ["Win32_Graphics_Dwm", "Win32_Graphics_Dxgi"] }
 windows-registry = "0.6"
 raw-window-handle = "0.6"
 
 # --- GUI: Zed's GPU-accelerated UI framework ---
-# The revision has to be spelled out wherever the crate is named: a git
-# dependency is identified by URL *and* revision, so naming the same commit
-# everywhere is what makes them one source rather than several checkouts of the
-# same repository. See the patch table at the top of this file for why a
-# revision at all, and for what `vendor/` puts back on top of it.
+# The exact version, which the patch table at the top of this file explains
+# along with what `vendor/` puts back on top of it.
 #
 # The platform-independent core is all a *widget* is written against, so it is
 # the only one of the two every library crate here names. Linking a backend in
-# and starting it — `gpui_platform`, whose `application()` is where 0.2.2 had
-# `Application::new()` — is the application's job, and so is choosing that
+# and starting it — `gpui_platform`, whose `application()` is what an
+# application calls first — is the application's job, and so is choosing that
 # crate's features; the entry below it is the one application in this
 # workspace doing exactly that.
-gpui = { git = "https://github.com/zed-industries/zed", rev = "56934ec0560bce8929025497411de7f5322fb6ca" }
+gpui = "=0.3.0"
 
 # The other half, named by the one member that is an application: `rugpui-gallery`.
 # `gpui_platform` is the façade that links a backend and starts it, and choosing
 # its features is the application's job — `font-kit` for the text system macOS
 # shapes with, and both Linux backends, so one binary runs under Wayland and
-# under X11. Naming it is also what pulls `gpui_linux`, `gpui_macos` and
-# `gpui_windows` into the graph, and so what the three patch entries above
-# apply to.
-gpui_platform = { git = "https://github.com/zed-industries/zed", rev = "56934ec0560bce8929025497411de7f5322fb6ca", features = [
+# under X11. Naming it is also what pulls `gpui_platform_linux`,
+# `gpui_platform_macos` and `gpui_platform_windows` into the graph, and so what
+# the three patch entries above apply to.
+gpui_platform = { version = "=0.3.0", features = [
     "font-kit",
     "wayland",
     "x11",

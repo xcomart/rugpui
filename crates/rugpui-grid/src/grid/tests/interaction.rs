@@ -70,13 +70,8 @@ fn the_pointer_picks_cells_blocks_and_rows(cx: &mut TestAppContext) {
         vec![(1, 1), (1, 2), (2, 1), (2, 2)]
     );
 
-    click_at(
-        &mut cx,
-        column_x(0),
-        row_y(4),
-        Modifiers::secondary_key(),
-        1,
-    );
+    let secondary = cx.update(|_, cx| Modifiers::secondary_key(cx));
+    click_at(&mut cx, column_x(0), row_y(4), secondary, 1);
     assert_eq!(
         grid.selected(&mut cx, 6, 4),
         vec![(1, 1), (1, 2), (2, 1), (2, 2), (4, 0)]

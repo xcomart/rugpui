@@ -217,7 +217,7 @@ impl<S: GridSource> Render for GridView<S> {
             .on_mouse_down(MouseButton::Left, cx.listener(Self::on_mouse_down))
             .on_mouse_down(MouseButton::Right, cx.listener(Self::on_right_mouse_down))
             .on_mouse_move(cx.listener(Self::on_mouse_move))
-            .on_scroll_wheel(cx.listener(Self::on_scroll_wheel))
+            .on_scroll(cx.listener(Self::on_scroll))
             .on_drag_move::<DraggedThumb>(cx.listener(
                 |grid, event: &DragMoveEvent<DraggedThumb>, _window, cx| {
                     if let Some(progress) = grid.vertical_bar().dragged(event, cx) {

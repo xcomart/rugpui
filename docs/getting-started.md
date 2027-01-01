@@ -7,21 +7,17 @@ snippet here has gone stale, the gallery has not.
 
 ## The dependency block
 
-rugpui is taken from git at a revision, and so is the gpui it is written
-against. The full `[patch."https://github.com/zed-industries/zed"]` table is in
-the [README](../README.md#using-it); copy it from there rather than from here,
-because it is the part that has to be exact.
+rugpui is taken from git at a revision, and the gpui it is written against from
+crates.io at an exact version, with rugpui's patched copies laid over it. The
+full `[patch.crates-io]` table is in the [README](../README.md#using-it); copy it
+from there rather than from here, because it is the part that has to be exact.
 
 The invariant it exists for: **the `rev` of the patch entries and the `rev` of
-the `rugpui` dependencies must be the same string.** A git dependency is
-identified by URL *and* revision, so if your workspace resolves `gpui` from
-Zed's monorepo while `rugpui` resolves it from the patched copy, two different
-`gpui` crates end up linked into one binary. They do not share types, and they
-do not share the type-keyed map gpui stores `Global`s in — so the `Theme`,
-`ThemeRegistry` and `EditorThemeRegistry` globals that [`rugpui::init`] installs
-would be invisible to every `theme(cx)` call your application makes, and the
-widgets would draw with default colors or not draw at all. It compiles. That is
-what makes it worth stating twice.
+the `rugpui` dependencies must be the same string.** Cargo reads the patch table
+of your workspace alone, not the one in rugpui's, so a missing entry builds the
+widgets against the published gpui, which has none of the patches they call. And
+a git dependency is identified by URL *and* revision, so entries at two
+revisions pair the widgets of one with the gpui of another.
 
 Which crates you actually need:
 
@@ -35,8 +31,9 @@ Which crates you actually need:
 | `gpui_platform` | **binary crate only** — it is what picks and starts a backend |
 
 `gpui_platform` is the one dependency no library in this workspace names: it is
-a hundred lines of `cfg`-directed re-exports over `gpui_linux`, `gpui_macos`
-and `gpui_windows`, and it is what puts three of the four patch entries to use.
+a hundred lines of `cfg`-directed re-exports over `gpui_platform_linux`,
+`gpui_platform_macos` and `gpui_platform_windows`, and it is what puts three of
+the four patch entries to use.
 Take it with the features a backend needs — `font-kit`, and on Linux `wayland`
 and `x11`, which are what
 [`rugpui-gallery`](../crates/rugpui-gallery/Cargo.toml) resolves through the
@@ -55,7 +52,7 @@ fn main() {
         set_theme(Theme::dark(), cx);
         set_editor_theme(EditorTheme::one_dark(), cx);
 
-        cx.open_window(
+        let opening = cx.open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
                     None,
@@ -70,10 +67,14 @@ fn main() {
                 ..Default::default()
             },
             |window, cx| cx.new(|cx| Main::new(window, cx)),
-        )
-        .expect("failed to open the window");
-
-        cx.activate(true);
+        );
+        // The window opens in a turn of its own, and dropping the task before
+        // it has cancels it.
+        cx.spawn(async move |cx| {
+            opening.await.expect("failed to open the window");
+            cx.update(|cx| cx.activate(true));
+        })
+        .detach();
     });
 }
 ```

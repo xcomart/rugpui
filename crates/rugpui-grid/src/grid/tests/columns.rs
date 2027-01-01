@@ -524,11 +524,12 @@ fn the_wheel_scrolls_the_columns_sideways(cx: &mut TestAppContext) {
     grid.update(&mut cx, |grid, cx| grid.refresh(cx));
     let before = probe.max_column.get();
 
-    cx.simulate_event(gpui::ScrollWheelEvent {
+    cx.simulate_event(gpui::ScrollEvent {
         position: point(px(column_x(2)), px(row_y(2))),
         delta: gpui::ScrollDelta::Pixels(point(px(-600.), px(0.))),
         modifiers: Modifiers::none(),
         touch_phase: gpui::TouchPhase::Moved,
+        ..Default::default()
     });
     cx.run_until_parked();
 
@@ -554,11 +555,12 @@ fn the_wheel_scrolls_the_columns_sideways_without_scrolling_the_rows(cx: &mut Te
     let before_column = probe.max_column.get();
     let before_rows = grid.read(&mut cx, |grid| grid.visible_rows());
 
-    cx.simulate_event(gpui::ScrollWheelEvent {
+    cx.simulate_event(gpui::ScrollEvent {
         position: point(px(column_x(2)), px(row_y(2))),
         delta: gpui::ScrollDelta::Pixels(point(px(-600.), px(0.))),
         modifiers: Modifiers::none(),
         touch_phase: gpui::TouchPhase::Moved,
+        ..Default::default()
     });
     cx.run_until_parked();
 

@@ -1507,7 +1507,7 @@ fn the_thumb_follows_the_scroll(cx: &mut TestAppContext) {
 #[gpui::test]
 fn wheel_scrolls_report_progress_and_linked_updates_do_not_echo(cx: &mut TestAppContext) {
     use crate::EditorScrollEvent;
-    use gpui::{Modifiers, ScrollDelta, ScrollWheelEvent, TouchPhase, point};
+    use gpui::{Modifiers, ScrollDelta, ScrollEvent, TouchPhase, point};
     use rugpui::scrollbar::ScrollbarAxis;
 
     let (editor, mut cx) = open(&long_script(1_000), cx);
@@ -1520,11 +1520,12 @@ fn wheel_scrolls_report_progress_and_linked_updates_do_not_echo(cx: &mut TestApp
     });
     let position = editor.read(&mut cx, |editor| editor.layout.bounds.unwrap().center());
     cx.simulate_mouse_move(position, None, Modifiers::none());
-    cx.simulate_event(ScrollWheelEvent {
+    cx.simulate_event(ScrollEvent {
         position,
         delta: ScrollDelta::Lines(point(0., -3.)),
         modifiers: Modifiers::none(),
         touch_phase: TouchPhase::Moved,
+        ..Default::default()
     });
     cx.run_until_parked();
     let progress = editor.read(&mut cx, |editor| {

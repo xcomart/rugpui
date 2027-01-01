@@ -5,7 +5,8 @@ use gpui::{AnyView, App, Window, WindowButton, div, prelude::*, px};
 use rugpui::{
     Button, ButtonVariant, Checkbox, EditorThemePicker, EditorThemeRegistry, EditorThemeSwatch,
     ProgressBar, SchemePreview, SchemeSelect, SchemeSwatch, Segmented, Select, Slider, Spinner,
-    Switch, TabBar, TabItem, TabStatus, Theme, ThemeRegistry, WindowControls, theme,
+    Switch, TabBar, TabItem, TabStatus, Theme, ThemeRegistry, WindowControlStyle, WindowControls,
+    theme,
 };
 
 use super::{Motion, Shot, bare, panel, row};
@@ -52,7 +53,15 @@ pub const SHOTS: &[Shot] = &[
         height: 60.,
         per_theme: "",
         motion: Motion::Still,
-        build: window_controls,
+        build: window_controls_windows,
+    },
+    Shot {
+        name: "window-controls/breeze",
+        width: 300.,
+        height: 60.,
+        per_theme: "",
+        motion: Motion::Still,
+        build: window_controls_breeze,
     },
     Shot {
         name: "theme/sample",
@@ -154,13 +163,23 @@ fn editor_cards(_window: &mut Window, cx: &mut App) -> AnyView {
 
 // --- window controls --------------------------------------------------------
 
+/// The caption buttons in the look of Windows, whatever this runs on.
+fn window_controls_windows(_window: &mut Window, cx: &mut App) -> AnyView {
+    window_controls(WindowControlStyle::Windows, cx)
+}
+
+/// The caption buttons a Linux desktop gets.
+fn window_controls_breeze(_window: &mut Window, cx: &mut App) -> AnyView {
+    window_controls(WindowControlStyle::Breeze, cx)
+}
+
 /// The three caption buttons of a window that draws its own title bar.
 ///
 /// On the window's background rather than on a title bar's surface: the strip
 /// paints its own surface and its own hairline, and a band of that same surface
 /// behind it would hide the whole of what the widget draws.
-fn window_controls(_window: &mut Window, cx: &mut App) -> AnyView {
-    bare(cx, |_window, _cx| {
+fn window_controls(style: WindowControlStyle, cx: &mut App) -> AnyView {
+    bare(cx, move |_window, _cx| {
         div()
             .size_full()
             .flex()
@@ -172,15 +191,18 @@ fn window_controls(_window: &mut Window, cx: &mut App) -> AnyView {
                     .items_center()
                     .justify_end()
                     .h(px(36.))
-                    .child(WindowControls::new(
-                        "window-controls",
-                        rugpui_shell::window_control_icons(),
-                        vec![
-                            WindowButton::Minimize,
-                            WindowButton::Maximize,
-                            WindowButton::Close,
-                        ],
-                    )),
+                    .child(
+                        WindowControls::new(
+                            "window-controls",
+                            rugpui_shell::window_control_icons_for(style),
+                            vec![
+                                WindowButton::Minimize,
+                                WindowButton::Maximize,
+                                WindowButton::Close,
+                            ],
+                        )
+                        .style(style),
+                    ),
             )
             .into_any_element()
     })
