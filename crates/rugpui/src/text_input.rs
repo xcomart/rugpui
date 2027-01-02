@@ -45,9 +45,9 @@ use gpui::{
     App, AvailableSpace, Bounds, ClipboardItem, ContentMask, Context, CursorStyle, ElementId,
     ElementInputHandler, Entity, EntityInputHandler, FocusHandle, Focusable, GlobalElementId,
     InspectorElementId, KeyBinding, LayoutId, MouseButton, MouseDownEvent, MouseMoveEvent,
-    MouseUpEvent, PaintQuad, Pixels, Point, ScrollHandle, ShapedLine, SharedString, Size, Style,
-    TextAlign, TextRun, UTF16Selection, UnderlineStyle, Window, WrappedLine, actions, div, fill,
-    point, prelude::*, px, relative, size,
+    MouseUpEvent, PaintQuad, Pixels, Point, ScrollEvent, ScrollHandle, ShapedLine, SharedString,
+    Size, Style, TextAlign, TextRun, UTF16Selection, UnderlineStyle, Window, WrappedLine, actions,
+    div, fill, point, prelude::*, px, relative, size,
 };
 use unicode_segmentation::UnicodeSegmentation;
 
@@ -264,6 +264,9 @@ pub struct TextInput {
     rows: Option<usize>,
     /// Vertical scroll of a multiline field. Unused by the single-line one.
     scroll: ScrollHandle,
+    /// The caret and the text a focused multiline field was last scrolled to.
+    /// `None` while the field has no focus.
+    followed: Option<(Point<Pixels>, SharedString)>,
     /// How far a single-line field's text has slid left under the field, to
     /// keep the caret inside it. Unused by the multiline one, which wraps.
     scroll_x: Pixels,
@@ -296,6 +299,7 @@ impl TextInput {
             invalid: false,
             rows: None,
             scroll: ScrollHandle::new(),
+            followed: None,
             scroll_x: Pixels::ZERO,
             context: None,
             menu_labels: None,
@@ -1241,9 +1245,8 @@ impl Render for TextInput {
         // either side. A multiline field keeps the same padding and grows by
         // whole rows, so a two-row field and two one-row fields stack to the
         // same height.
-        let height = rows.map_or(scaled(32., cx), |rows| {
-            px(12.) + scaled(20., cx) * rows as f32
-        });
+        let line_height = scaled(20., cx);
+        let height = rows.map_or(scaled(32., cx), |rows| px(12.) + line_height * rows as f32);
 
         // A menu belongs to the field the right-click focused, so one that has
         // outlived the focus — a dialog dismissed from under it, a `Tab` to the
@@ -1278,7 +1281,7 @@ impl Render for TextInput {
                 theme.surface
             })
             .text_size(TextSize::Title.size(cx))
-            .line_height(scaled(20., cx))
+            .line_height(line_height)
             .cursor(if disabled {
                 CursorStyle::Arrow
             } else {
@@ -1314,14 +1317,28 @@ impl Render for TextInput {
             .child(match rows {
                 // The scrolling box is inside the frame rather than around it,
                 // so the border stays where the field is and the text moves
-                // under it. `track_scroll` is deliberately absent: the box
-                // scrolls with the wheel, and the caret is kept in view by the
-                // element asking gpui to scroll to it.
+                // under it. The caret is kept in view by
+                // [`Self::follow_caret`].
                 Some(_) => div()
                     .id("multiline")
                     .size_full()
                     .track_scroll(&self.scroll)
                     .overflow_y_scroll()
+                    // Scrolled here rather than by gpui so that a wheel the
+                    // field has used goes no further: a form around it would
+                    // scroll along. A field with nowhere left to go leaves the
+                    // wheel to the form.
+                    .on_scroll(cx.listener(move |input, event: &ScrollEvent, _, cx| {
+                        let offset = input.scroll.offset();
+                        let limit = input.scroll.max_offset().y.max(px(0.));
+                        let delta = event.delta.pixel_delta(line_height).y;
+                        let next = (offset.y + delta).clamp(-limit, px(0.));
+                        if next != offset.y {
+                            input.scroll.set_offset(point(offset.x, next));
+                            cx.stop_propagation();
+                            cx.notify();
+                        }
+                    }))
                     .child(TextElement { input: cx.entity() })
                     .into_any_element(),
                 None => TextElement { input: cx.entity() }.into_any_element(),
@@ -1558,11 +1575,18 @@ impl Element for TextElement {
             input.scroll_x = scroll_x;
             input.last_display_map = display_map;
             input.last_line_height = line_height;
+            // Only a caret that moved, or text that changed around it, is
+            // followed. Following it on every frame would undo the wheel.
+            let at = focus_handle
+                .is_focused(window)
+                .then(|| (caret, input.content.clone()));
             if let Some(rows) = input.rows
-                && focus_handle.is_focused(window)
+                && at.is_some()
+                && at != input.followed
             {
                 input.follow_caret(caret, rows, line_height, cx);
             }
+            input.followed = at;
         });
     }
 }
@@ -2193,6 +2217,95 @@ mod tests {
             (10..14).contains(&third),
             "the third row is offsets 10..14, got {third}"
         );
+    }
+
+    /// A wheel over a multiline field is the field's until the field runs out,
+    /// and only then goes to the form around it — whether or not the caret is
+    /// in the field, and without the caret pulling the text back.
+    #[gpui::test]
+    fn the_wheel_scrolls_a_multiline_field_before_the_form_around_it(cx: &mut TestAppContext) {
+        struct Form {
+            input: Entity<TextInput>,
+            scroll: ScrollHandle,
+        }
+
+        impl Render for Form {
+            fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+                div()
+                    .id("form")
+                    .size_full()
+                    .track_scroll(&self.scroll)
+                    .overflow_y_scroll()
+                    .child(div().w(px(FIELD_WIDTH)).child(self.input.clone()))
+                    .child(div().h(px(5000.)))
+            }
+        }
+
+        cx.update(crate::init);
+        let form = ScrollHandle::new();
+        let window = cx.add_window({
+            let scroll = form.clone();
+            move |_, cx| {
+                let input = cx.new(|cx| {
+                    let mut input = TextInput::new(cx).multiline(3);
+                    input.set_content("line\n".repeat(20), cx);
+                    input
+                });
+                Form { input, scroll }
+            }
+        });
+        let input = window
+            .update(cx, |form, _, _| form.input.clone())
+            .expect("the window is up");
+        let mut cx = VisualTestContext::from_window(*window.deref(), cx);
+        cx.run_until_parked();
+        let field = cx.update(|_, cx| input.read(cx).scroll.clone());
+        let turn = |cx: &mut VisualTestContext, delta: gpui::ScrollDelta| {
+            let position = point(px(40.), px(30.));
+            cx.simulate_mouse_move(position, None, Modifiers::none());
+            cx.simulate_event(gpui::ScrollEvent {
+                position,
+                delta,
+                ..Default::default()
+            });
+            cx.run_until_parked();
+            cx.refresh().expect("the window redraws");
+            cx.run_until_parked();
+        };
+
+        for focused in [false, true] {
+            place(&input, 0, &mut cx);
+            field.set_offset(Point::default());
+            form.set_offset(Point::default());
+            if focused {
+                cx.update(|window, cx| {
+                    let handle = input.read(cx).focus_handle.clone();
+                    handle.focus(window, cx);
+                });
+            }
+            cx.refresh().expect("the window redraws");
+            cx.run_until_parked();
+
+            turn(&mut cx, gpui::ScrollDelta::Lines(point(0., -4.)));
+            assert!(field.offset().y <= px(-60.), "focused: {focused}");
+            assert_eq!(form.offset().y, px(0.), "focused: {focused}");
+
+            turn(
+                &mut cx,
+                gpui::ScrollDelta::Pixels(point(px(0.), px(-4000.))),
+            );
+            assert_eq!(field.offset().y, -field.max_offset().y);
+            assert_eq!(form.offset().y, px(0.), "focused: {focused}");
+
+            turn(&mut cx, gpui::ScrollDelta::Pixels(point(px(0.), px(-40.))));
+            assert_eq!(form.offset().y, px(-40.), "focused: {focused}");
+        }
+
+        // The caret comes back into view once it has something to show.
+        cx.simulate_input("x");
+        cx.refresh().expect("the window redraws");
+        cx.run_until_parked();
+        assert_eq!(field.offset().y, px(0.), "typing left the caret hidden");
     }
 
     /// A single line longer than the field slides left to keep the caret

@@ -337,7 +337,8 @@ impl RenderOnce for RangeSlider {
                 .cursor_pointer()
                 // Presses on a knob belong to the knob: without this the track
                 // beneath would read them as a jump to wherever it already is.
-                .occlude()
+                // The wheel means nothing to it and goes to the form behind.
+                .block_mouse_except_scroll()
                 .hover(|style| style.border_color(accent))
                 // An empty preview: the knob follows the pointer directly, so a
                 // ghost trailing it would only be a second thing to watch.
@@ -653,6 +654,50 @@ mod tests {
         cx.run_until_parked();
         cx.simulate_mouse_up(to, MouseButton::Left, Modifiers::none());
         cx.run_until_parked();
+    }
+
+    /// A knob keeps a press to itself and leaves the wheel to the form the
+    /// slider is part of.
+    #[gpui::test]
+    fn the_wheel_goes_through_the_knob(cx: &mut TestAppContext) {
+        struct Form {
+            scroll: gpui::ScrollHandle,
+        }
+
+        impl Render for Form {
+            fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+                div()
+                    .id("form")
+                    .size_full()
+                    .track_scroll(&self.scroll)
+                    .overflow_y_scroll()
+                    .child(
+                        div()
+                            .w(px(HARNESS_WIDTH))
+                            .child(RangeSlider::new(RANGE).low(0.5).high(1.)),
+                    )
+                    .child(div().h(px(5000.)))
+            }
+        }
+
+        cx.update(crate::init);
+        let scroll = gpui::ScrollHandle::new();
+        let window = cx.add_window({
+            let scroll = scroll.clone();
+            move |_, _| Form { scroll }
+        });
+        let mut cx = VisualTestContext::from_window(*window.deref(), cx);
+        cx.run_until_parked();
+
+        let knob = point(px(column(0.5)), px(MIDDLE));
+        cx.simulate_mouse_move(knob, None, Modifiers::none());
+        cx.simulate_event(gpui::ScrollEvent {
+            position: knob,
+            delta: gpui::ScrollDelta::Pixels(point(px(0.), px(-40.))),
+            ..Default::default()
+        });
+        cx.run_until_parked();
+        assert_eq!(scroll.offset().y, px(-40.));
     }
 
     /// A press on the bare track moves whichever knob is nearer to it — the

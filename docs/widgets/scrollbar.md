@@ -233,7 +233,7 @@ The box must be `relative()` and cover the container the handle tracks, and the 
 `render` builds four boxes:
 
 - the **strip**, running the whole length of the track and 10 px across, which draws nothing and answers nothing;
-- the **grab area**, transparent, the same thickness but only as long as the thumb — and it *occludes*, so a press on the thumb belongs to the bar and does not also reach the row underneath;
+- the **grab area**, transparent, the same thickness but only as long as the thumb — and it *occludes*, so a press on the thumb belongs to the bar and does not also reach the row underneath. The wheel alone goes through it, to the surface the bar belongs to;
 - the **drawn thumb**, 4 px, inside it — splitting the two is what lets the bar be as slim as it should look and still be worth aiming at, and only the grab area is widened, so the bare track keeps letting presses through;
 - the **sensor**, filling the strip, carrying `on_hover`, painted *last* on purpose. gpui's hit test walks from the front and stops at the first box that occludes, so a sensor behind the grab area would drop out of the hit list the moment the pointer reached the thumb — and the bar would read that as the pointer having left.
 

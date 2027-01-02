@@ -9,6 +9,17 @@ revision past it.
 
 ## [Unreleased]
 
+### Fixed
+
+- The wheel scrolls the surface with the pointer on the thumb of its scrollbar,
+  and the form with the pointer on the knob of a `Slider` or `RangeSlider`.
+  Both used to swallow it.
+- A wheel over an `EditorView` or a multiline `TextInput` inside a scrolling
+  form no longer scrolls both at once. The form takes over when the editor or
+  the field has nowhere left to go.
+- A focused multiline `TextInput` can be scrolled away from its caret. Every
+  frame used to scroll it back.
+
 ## [0.1.21] - 2027-01-01
 
 ### Changed

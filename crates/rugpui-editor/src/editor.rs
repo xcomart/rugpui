@@ -2476,6 +2476,11 @@ impl EditorView {
         let delta = event.delta.pixel_delta(self.layout.line_height);
         let before = self.scroll;
         self.scroll_by(point(-delta.x, -delta.y));
+        // A form the editor sits in would scroll along otherwise. An editor
+        // with nowhere left to go leaves the wheel to it.
+        if self.scroll != before {
+            cx.stop_propagation();
+        }
         self.emit_scroll_changes(before, cx);
         self.wake_bars(cx);
         cx.notify();
