@@ -641,7 +641,9 @@ impl Scrollbar {
     /// nothing itself. Inside it sits the grab area, transparent and the same
     /// thickness but only as long as the thumb, and that one occludes: a press
     /// on the thumb belongs to the bar and must not also reach the tab, row or
-    /// terminal underneath. Inside that is the [`THICKNESS`] the eye sees.
+    /// terminal underneath. The wheel alone goes through it, since the surface
+    /// it scrolls is the one the bar belongs to. Inside that is the
+    /// [`THICKNESS`] the eye sees.
     /// Splitting the two is what lets the bar be as slim as it should look and
     /// still be worth aiming at — and only the grab area is widened, so the bare
     /// track keeps letting presses through to the content beneath it.
@@ -679,7 +681,7 @@ impl Scrollbar {
             let grab = div()
                 .id(self.id.clone())
                 .absolute()
-                .occlude()
+                .block_mouse_except_scroll()
                 .bg(transparent_black())
                 // An empty preview: the thumb follows the pointer directly, so a
                 // ghost trailing it would only be a second thing to watch.
@@ -1485,6 +1487,41 @@ mod tests {
         assert!(
             pane.read_with(&cx, |pane, _| pane.scroll.offset().y) < before,
             "the wheel over the content scrolled nothing"
+        );
+    }
+
+    /// The thumb keeps a press to itself and leaves the wheel to the content:
+    /// a pointer resting on the bar is no reason for the wheel to go dead.
+    #[gpui::test]
+    fn the_wheel_goes_through_the_thumb(cx: &mut gpui::TestAppContext) {
+        use gpui::{Modifiers, VisualTestContext};
+
+        cx.update(crate::init);
+        let window = cx.add_window(|_, _| Pane {
+            scroll: ScrollHandle::new(),
+        });
+        let mut cx = VisualTestContext::from_window(*window, cx);
+        cx.run_until_parked();
+        cx.update(|window, cx| {
+            window.simulate_next_frame(cx);
+        });
+        cx.run_until_parked();
+        let pane = window.root(&mut cx).unwrap();
+        let rows = pane.read_with(&cx, |pane, _| pane.scroll.bounds());
+
+        let thumb = point(rows.right() - px(3.), rows.top() + px(5.));
+        cx.simulate_mouse_move(thumb, None, Modifiers::none());
+        cx.run_until_parked();
+        cx.simulate_event(gpui::ScrollEvent {
+            position: thumb,
+            delta: gpui::ScrollDelta::Pixels(point(px(0.), px(-40.))),
+            ..Default::default()
+        });
+        cx.run_until_parked();
+        assert_eq!(
+            pane.read_with(&cx, |pane, _| pane.scroll.offset().y),
+            px(-40.),
+            "the wheel over the thumb scrolled nothing"
         );
     }
 }

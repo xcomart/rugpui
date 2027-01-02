@@ -410,7 +410,8 @@ impl RenderOnce for Slider {
             .cursor_pointer()
             // Presses on the knob belong to the knob: without this the track
             // beneath would read them as a jump to wherever the knob already is.
-            .occlude()
+            // The wheel means nothing to it and goes to the form behind.
+            .block_mouse_except_scroll()
             .hover(|style| style.border_color(theme.accent))
             // An empty preview: the knob follows the pointer directly, so a
             // ghost trailing it would only be a second thing to watch.
@@ -679,6 +680,50 @@ mod tests {
         // a press there stops at the end rather than running on.
         press(&mut cx, column(1.) + HALF_KNOB - 1.);
         assert!(close(value.get(), 1.), "{}", value.get());
+    }
+
+    /// The knob keeps a press to itself and leaves the wheel to the form the
+    /// slider is part of.
+    #[gpui::test]
+    fn the_wheel_goes_through_the_knob(cx: &mut TestAppContext) {
+        struct Form {
+            scroll: gpui::ScrollHandle,
+        }
+
+        impl Render for Form {
+            fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+                div()
+                    .id("form")
+                    .size_full()
+                    .track_scroll(&self.scroll)
+                    .overflow_y_scroll()
+                    .child(
+                        div()
+                            .w(px(HARNESS_WIDTH))
+                            .child(Slider::new(SLIDER).value(0.5)),
+                    )
+                    .child(div().h(px(5000.)))
+            }
+        }
+
+        cx.update(crate::init);
+        let scroll = gpui::ScrollHandle::new();
+        let window = cx.add_window({
+            let scroll = scroll.clone();
+            move |_, _| Form { scroll }
+        });
+        let mut cx = VisualTestContext::from_window(*window.deref(), cx);
+        cx.run_until_parked();
+
+        let knob = point(px(column(0.5)), px(MIDDLE));
+        cx.simulate_mouse_move(knob, None, Modifiers::none());
+        cx.simulate_event(gpui::ScrollEvent {
+            position: knob,
+            delta: gpui::ScrollDelta::Pixels(point(px(0.), px(-40.))),
+            ..Default::default()
+        });
+        cx.run_until_parked();
+        assert_eq!(scroll.offset().y, px(-40.));
     }
 
     /// A press on the knob belongs to the knob: it is where a drag begins, and

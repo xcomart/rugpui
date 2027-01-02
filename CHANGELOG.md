@@ -9,6 +9,19 @@ revision past it.
 
 ## [Unreleased]
 
+## [0.1.22] - 2027-01-02
+
+### Fixed
+
+- The wheel scrolls the surface with the pointer on the thumb of its scrollbar,
+  and the form with the pointer on the knob of a `Slider` or `RangeSlider`.
+  Both used to swallow it.
+- A wheel over an `EditorView` or a multiline `TextInput` inside a scrolling
+  form no longer scrolls both at once. The form takes over when the editor or
+  the field has nowhere left to go.
+- A focused multiline `TextInput` can be scrolled away from its caret. Every
+  frame used to scroll it back.
+
 ## [0.1.21] - 2027-01-01
 
 ### Changed
@@ -653,7 +666,8 @@ revision past it.
 - `rugpui-shell`: a NaN pane split ratio is refused.
 - rustls was updated to 0.23.46 for RUSTSEC-2026-0285, -0346, -0348 and -0349.
 
-[Unreleased]: https://github.com/xcomart/rugpui/compare/v0.1.21...dev
+[Unreleased]: https://github.com/xcomart/rugpui/compare/v0.1.22...dev
+[0.1.22]: https://github.com/xcomart/rugpui/compare/v0.1.21...v0.1.22
 [0.1.21]: https://github.com/xcomart/rugpui/compare/v0.1.20...v0.1.21
 [0.1.20]: https://github.com/xcomart/rugpui/compare/v0.1.19...v0.1.20
 [0.1.19]: https://github.com/xcomart/rugpui/compare/v0.1.18...v0.1.19

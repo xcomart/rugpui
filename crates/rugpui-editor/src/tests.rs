@@ -1504,6 +1504,79 @@ fn the_thumb_follows_the_scroll(cx: &mut TestAppContext) {
     );
 }
 
+/// A wheel over an editor inside a scrolling form is the editor's until the
+/// editor runs out, and only then the form's: never both at once.
+#[gpui::test]
+fn the_wheel_scrolls_an_editor_before_the_form_around_it(cx: &mut TestAppContext) {
+    use gpui::{Modifiers, ScrollDelta, ScrollEvent, ScrollHandle, point};
+    use rugpui::scrollbar::ScrollbarAxis;
+
+    struct Form {
+        editor: Entity<EditorView>,
+        scroll: ScrollHandle,
+    }
+
+    impl Render for Form {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .id("form")
+                .size_full()
+                .track_scroll(&self.scroll)
+                .overflow_y_scroll()
+                .child(div().h(px(200.)).w_full().child(self.editor.clone()))
+                .child(div().h(px(5000.)))
+        }
+    }
+
+    cx.update(rugpui::init);
+    cx.update(crate::init);
+    let form = ScrollHandle::new();
+    let window = cx.add_window({
+        let scroll = form.clone();
+        move |_, cx| Form {
+            editor: cx.new(|cx| {
+                let mut editor = EditorView::new(cx);
+                editor.set_text(&long_script(100), cx);
+                editor
+            }),
+            scroll,
+        }
+    });
+    let editor = window
+        .update(cx, |form, _, _| form.editor.clone())
+        .expect("the window is open");
+    let mut cx = VisualTestContext::from_window(*window.deref(), cx);
+    draw(&mut cx);
+    let progress = |cx: &mut VisualTestContext| {
+        cx.update(|_, cx| editor.read(cx).scroll_progress(ScrollbarAxis::Vertical))
+    };
+    let turn = |cx: &mut VisualTestContext, lines: f32| {
+        let position = point(px(100.), px(100.));
+        cx.simulate_mouse_move(position, None, Modifiers::none());
+        cx.simulate_event(ScrollEvent {
+            position,
+            delta: ScrollDelta::Lines(point(0., lines)),
+            ..Default::default()
+        });
+        cx.run_until_parked();
+    };
+
+    turn(&mut cx, -3.);
+    let moved = progress(&mut cx);
+    assert!(moved > 0. && moved < 1., "the editor is at {moved}");
+    assert_eq!(form.offset().y, px(0.), "the form moved with the editor");
+
+    turn(&mut cx, -1_000.);
+    assert_eq!(progress(&mut cx), 1.);
+    assert_eq!(form.offset().y, px(0.), "the form moved with the editor");
+
+    turn(&mut cx, -3.);
+    assert!(
+        form.offset().y < px(0.),
+        "an editor at its end kept the wheel"
+    );
+}
+
 #[gpui::test]
 fn wheel_scrolls_report_progress_and_linked_updates_do_not_echo(cx: &mut TestAppContext) {
     use crate::EditorScrollEvent;

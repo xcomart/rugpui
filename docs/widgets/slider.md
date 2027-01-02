@@ -198,7 +198,7 @@ Four boxes over one measurement, which is worth knowing when styling around it:
   an id will both answer one drag.
 - A press on the knob is occluded so it does not also register on the track
   underneath — without that, grabbing the knob would first jump it to where it
-  already is.
+  already is. The wheel goes through the knob to whatever scrolls behind it.
 - The drag preview is deliberately empty (`gpui::Empty`): the knob follows the
   pointer directly, and a ghost trailing it would only be a second thing to
   watch.

@@ -205,6 +205,9 @@ wheel or a scrollbar drag moves one axis. Subscribe to it separately — a host
 keeping two views in step applies it to the other one with
 `set_scroll_progress`, which emits nothing back.
 
+A wheel that scrolled the editor stops there. At its end the editor leaves the
+wheel to a scrolling form around it.
+
 The editor never runs anything — it has no connection and no notion of one. The
 three `Run` variants are requests, and their spans are byte ranges into what
 `text()` returns. `StatementSpan` carries two: `range()` covers the statement as
